@@ -1,22 +1,30 @@
 /* Halib Compta : garde l'application sur le téléphone pour qu'elle s'ouvre sans internet. */
-var V = 'hc-v2';
+var V = 'hc-v3';
 var FILES = ['./', 'index.html', 'offline.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+function key(url) { var u = new URL(url); u.search = ''; u.hash = ''; if (u.pathname.slice(-1) === '/') u.pathname += 'index.html'; return u.href; }
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(V).then(function (c) {
+    return Promise.all(FILES.map(function (f) {
+      return fetch(new Request(f, { cache: 'reload' })).then(function (r) { if (r.ok) return c.put(key(new URL(f, self.location).href), r); });
+    }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
     return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
-// Ouvre tout de suite la copie du téléphone, et met à jour la copie en arrière-plan quand internet est là.
+// Ouvre tout de suite la copie du téléphone, et met à jour la copie en arrière-plan quand internet est là
+// (la nouvelle version s'affiche à l'ouverture suivante).
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  var k = key(req.url);
   e.respondWith(caches.open(V).then(function (c) {
-    return c.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (r) { if (r && r.ok) c.put(req, r.clone()); return r; }).catch(function () { return hit; });
-      return hit || net;
+    return c.match(k).then(function (hit) {
+      var net = fetch(req.url, { cache: 'no-cache' }).then(function (r) { if (r && r.ok) c.put(k, r.clone()); return r; }).catch(function () { return hit; });
+      if (hit) { e.waitUntil(net); return hit; }
+      return net;
     });
   }));
 });
