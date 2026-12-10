@@ -402,39 +402,67 @@ function saveArg(){
 }
 
 // ---------- Impression : 2 exemplaires A4, chaque exemplaire tient sur 1 page ----------
-var PCSS='#printv{font-family:Arial,sans-serif;color:#000;background:#fff}'+
+var PCSS='#printv{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}'+
   '#printv .pbar{position:sticky;top:0;background:#4338ca;padding:8px;z-index:9;display:flex;gap:2%}'+
   '#printv .pbar button{width:49%;font-size:18px;padding:12px;border:0;border-radius:8px;font-weight:bold}'+
-  '#printv .copy{width:190mm;margin:0 auto;padding:6mm 0;transform-origin:top left}'+
-  '#printv .hd{width:100%;border-collapse:collapse;border-bottom:2px solid #000}#printv .hd td{vertical-align:top;padding-bottom:4px}'+
-  '#printv .hd h1{font-size:15px;margin:0}#printv .hd h2{font-size:13px;margin:3px 0 0}'+
-  '#printv .ex{border:2px solid #000;padding:3px 8px;font-weight:bold;font-size:11px;text-align:center;width:120px}'+
-  '#printv .info{width:100%;border-collapse:collapse;margin:5px 0;font-size:11px}#printv .info td{padding:1px 0;width:33%}'+
-  '#printv .t{width:100%;border-collapse:collapse;font-size:11.5px}#printv .t th,#printv .t td{border:1px solid #000;padding:3px 4px;line-height:1.25}'+
-  '#printv .t th{background:#eee;font-size:10px}#printv .t td.n{text-align:center;width:7%}#printv .t tr.tot td{font-weight:bold}'+
-  '#printv .sg{width:100%;margin-top:10px;border-collapse:separate;border-spacing:10px 0}#printv .sg td{border-top:1px solid #000;height:34px;vertical-align:top;font-size:10px;width:25%;padding-top:2px}'+
+  '#printv .copy{width:190mm;margin:0 auto;padding:6mm 0;transform-origin:top left;font-size:11px}'+
+  '#printv .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid #000;padding-bottom:5px}'+
+  '#printv .co b{display:block;font-size:16px;letter-spacing:.3px}#printv .co span{font-size:10px;color:#333}'+
+  '#printv .ttl{text-align:center}#printv .ttl b{display:block;font-size:15px}#printv .ttl .no{font-size:14px;font-weight:bold;border:1.5px solid #000;padding:2px 10px;margin-top:3px;display:inline-block}'+
+  '#printv .ex{border:2px solid #000;padding:4px 8px;font-weight:bold;font-size:10.5px;text-align:center;min-width:110px}'+
+  '#printv .info{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #000;border-top:0;margin-bottom:6px}'+
+  '#printv .info div{padding:4px 6px;border-right:1px solid #000}#printv .info div:last-child{border-right:0}'+
+  '#printv .info small{display:block;font-size:8.5px;color:#444;text-transform:uppercase;letter-spacing:.3px}#printv .info b{font-size:12px}'+
+  '#printv h3{font-size:11px;margin:8px 0 3px;text-transform:uppercase;letter-spacing:.4px}'+
+  '#printv table{width:100%;border-collapse:collapse}'+
+  '#printv .t th,#printv .t td{border:1px solid #000;padding:3px 4px;line-height:1.25}'+
+  '#printv .t th{background:#e5e7eb;font-size:9.5px}#printv .t td.n{text-align:center;width:7%}'+
+  '#printv .t tbody tr:nth-child(even) td{background:#f6f6f6}#printv .t tr.tot td{font-weight:bold;background:#e5e7eb!important}'+
+  '#printv .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}'+
+  '#printv .box{border:1px solid #000}#printv .box .bh{background:#e5e7eb;font-weight:bold;padding:3px 6px;border-bottom:1px solid #000;font-size:10.5px}'+
+  '#printv .kv td{padding:4px 6px;border-bottom:1px solid #ccc;white-space:nowrap}#printv .kv td.v{text-align:right;font-weight:bold;width:40%;white-space:nowrap}'+
+  '#printv .kv tr.k td{border-top:1.5px solid #000;border-bottom:0;font-weight:bold;background:#f3f4f6}'+
+  '#printv .blank{display:inline-block;min-width:90px;height:12px;border-bottom:1px dotted #000}'+
+  '#printv .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}#printv .sg div{border-top:1px solid #000;height:36px;padding-top:2px;font-size:9.5px}'+
   '#printv .pb{page-break-after:always;break-after:page}'+
-  '@media print{#printv .pbar{display:none}#printv .copy{margin:0;padding:0}@page{size:A4;margin:8mm}}'+
+  '@media print{#printv .pbar{display:none}#printv .copy{margin:0;padding:0}@page{size:A4;margin:8mm}#printv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
   '@media screen{#printv{overflow-x:auto}}';
 function fit(){ var H=281*96/25.4-6; var c=document.querySelectorAll('#printv .copy'); for(var i=0;i<c.length;i++){ c[i].style.zoom=1; var h=c[i].offsetHeight; if(h>H) c[i].style.zoom=(H/h).toFixed(3); } }
 function cell(v,show){ return '<td class="n">'+(show?v:'')+'</td>'; }
+function dh(v){ return fmt(v)+' DH'; }
+function kv(k,v){ return '<tr><td>'+k+'</td><td class="v">'+v+'</td></tr>'; }
+var BL='<span class="blank"></span>';
 function copy(b,ex){
   var T=0,R=0,P=0;
   var rows=b.lignes.map(function(x){
     T+=x.t; R+=x.rt; P+=x.pt;
-    return '<tr><td>'+esc(x.produit)+'</td>'+cell(x.c,1)+cell(x.u,1)+cell('<b>'+x.t+'</b>',1)+
-      cell(x.rc||'',b.retour)+cell(x.ru,b.retour)+cell(x.pc||'',b.retour)+cell(x.pu,b.retour)+cell('<b>'+x.vendu+'</b>',b.retour)+'</tr>';
+    return '<tr><td>'+esc(x.produit)+'</td>'+cell(x.c,1)+cell(x.u||'',1)+cell('<b>'+x.t+'</b>',1)+
+      cell(x.rc||'',b.retour)+cell(x.ru||'',b.retour)+cell(x.pc||'',b.retour)+cell(x.pu||'',b.retour)+cell('<b>'+x.vendu+'</b>',b.retour)+'</tr>';
   }).join('');
-  return '<div class="copy"><table class="hd"><tr><td><h1>HALIB OUED ZA SARL — Taourirt</h1><h2>Bon de chargement · وصل الشحن — N° '+esc(isTmp(b.id)?'________':b.id)+'</h2></td>'+
-    '<td class="ex">Exemplaire<br>'+esc(ex)+'</td></tr></table>'+
-    '<table class="info"><tr><td><b>Date :</b> '+frDate(DATE)+'</td><td><b>Secteur :</b> '+esc(secName(b.secteur))+'</td><td><b>Vendeur :</b> '+esc(b.vendeur)+' · <b>Chargé par :</b> '+esc(b.par)+'</td></tr>'+
-    '<tr><td><b>📦 Caisses sorties :</b> '+b.psOut+' petites'+(Number(b.gsOut)?' + '+b.gsOut+' grandes':'')+'</td>'+
-    '<td><b>Rentrées :</b> '+(b.psIn!==''&&b.psIn!=null?b.psIn:'____')+' petites + '+(b.gsIn!==''&&b.gsIn!=null?b.gsIn:'____')+' grandes</td>'+
-    '<td><b>Manquantes :</b> '+(b.psIn!==''&&b.psIn!=null?((Number(b.psOut)||0)-(Number(b.psIn)||0))+' petites'+(b.gsIn!==''&&b.gsIn!=null?' + '+((Number(b.gsOut)||0)-(Number(b.gsIn)||0))+' grandes':''):'______')+'</td></tr></table>'+
+  var has=function(z){ return z!==''&&z!=null; };
+  var mp=has(b.psIn)?(Number(b.psOut)||0)-(Number(b.psIn)||0):null, mg=has(b.gsIn)?(Number(b.gsOut)||0)-(Number(b.gsIn)||0):null;
+  var cas='<div class="box"><div class="bh">📦 Caisses · الصناديق</div><table class="kv">'+
+    '<tr><td></td><td class="v">Petites</td>'+(Number(b.gsOut)?'<td class="v">Grandes</td>':'')+'</tr>'+
+    '<tr><td>Sorties le matin</td><td class="v">'+b.psOut+'</td>'+(Number(b.gsOut)?'<td class="v">'+b.gsOut+'</td>':'')+'</tr>'+
+    '<tr><td>Rentrées le soir</td><td class="v">'+(has(b.psIn)?b.psIn:BL)+'</td>'+(Number(b.gsOut)?'<td class="v">'+(has(b.gsIn)?b.gsIn:BL)+'</td>':'')+'</tr>'+
+    '<tr class="k"><td>Manquantes</td><td class="v">'+(mp===null?BL:mp)+'</td>'+(Number(b.gsOut)?'<td class="v">'+(mg===null?BL:mg)+'</td>':'')+'</tr></table></div>';
+  var a=b.argent, dep=(a&&a.dep)||{}, types=TYPES.length?TYPES:Object.keys(dep);
+  var arg='<div class="box"><div class="bh">💰 Argent et dépenses · المال والمصاريف</div><table class="kv">'+
+    kv('Espèces · نقدا', a?dh(a.especes):BL)+kv('Banque / virement · البنك', a?dh(a.banque):BL)+
+    '<tr class="k"><td>Total versé · المجموع</td><td class="v">'+(a?dh((a.especes||0)+(a.banque||0)):BL)+'</td></tr>'+
+    types.map(function(t){ return kv(esc(t)+(depAr(t)?' · '+depAr(t):''), a?(dep[t]?dh(dep[t]):'—'):BL); }).join('')+
+    '<tr class="k"><td>Total dépenses · مجموع المصاريف</td><td class="v">'+(a?dh(a.depTot):BL)+'</td></tr></table></div>';
+  return '<div class="copy"><div class="top"><div class="co"><b>HALIB OUED ZA SARL</b><span>Taourirt · Raouaa</span></div>'+
+    '<div class="ttl"><b>Bon de chargement · وصل الشحن</b><span class="no">N° '+esc(isTmp(b.id)?'____________':b.id)+'</span></div>'+
+    '<div class="ex">Exemplaire<br>'+esc(ex)+'</div></div>'+
+    '<div class="info"><div><small>Date</small><b>'+frDate(DATE)+'</b></div><div><small>Secteur</small><b>'+esc(secName(b.secteur))+'</b></div>'+
+    '<div><small>Vendeur</small><b>'+esc(b.vendeur||(a&&a.vendeur)||'')+'</b></div><div><small>Chargé par</small><b>'+esc(b.par||'')+'</b></div></div>'+
+    '<h3>Produits · المنتجات</h3>'+
     '<table class="t"><thead><tr><th rowspan="2" style="text-align:left">Produit</th><th colspan="3">Chargé le matin</th><th colspan="2">Retour</th><th colspan="2">Périmé · échange</th><th rowspan="2">Vendu</th></tr>'+
     '<tr><th>Caisses</th><th>Unités</th><th>Total</th><th>Caisses</th><th>Unités</th><th>Caisses</th><th>Unités</th></tr></thead><tbody>'+rows+
-    '<tr class="tot"><td>TOTAL</td><td></td><td></td>'+cell(T,1)+'<td></td>'+cell(R+' u',b.retour)+'<td></td>'+cell(P+' u',b.retour)+cell(T-R-P,b.retour)+'</tr></tbody></table>'+
-    '<table class="sg"><tr><td>Responsable du chargement</td><td>Vendeur (matin)</td><td>Retour vérifié par</td><td>Vendeur (soir)</td></tr></table></div>';
+    '<tr class="tot"><td>TOTAL</td><td></td><td></td>'+cell(T,1)+'<td></td>'+cell(R,b.retour)+'<td></td>'+cell(P,b.retour)+cell(T-R-P,b.retour)+'</tr></tbody></table>'+
+    '<div class="row">'+cas+arg+'</div>'+
+    '<div class="sg"><div>Responsable du chargement</div><div>Vendeur (matin)</div><div>Retour et argent reçus par</div><div>Vendeur (soir)</div></div></div>';
 }
 var SCROLLY=0;
 function printBon(b){
