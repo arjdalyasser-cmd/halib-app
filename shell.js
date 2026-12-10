@@ -158,11 +158,12 @@
   function pageKey(t) { return 'hg_page_' + t.page + '_' + (t.mode || ''); }
   function loadPage(t, fr) {
     var cached = LS.getItem(pageKey(t));
-    var net = call('page', { name: t.page, mode: t.mode || '' }, 25000).then(function (h) { try { LS.setItem(pageKey(t), h); } catch (e) {} return h; });
+    var net = call('page', { name: t.page, mode: t.mode || '' }, 45000).then(function (h) { try { LS.setItem(pageKey(t), h); } catch (e) {} return h; });
     if (cached) { fr.srcdoc = inject(cached); net.catch(function (e) { if (badKey(e)) askKey(e.message); }); }
-    else net.then(function (h) { fr.srcdoc = inject(h); }, function (e) {
+    else net.then(function (h) { fr._retry = null; fr.srcdoc = inject(h); }, function (e) {
       if (badKey(e)) return askKey(e.message);
-      fr.srcdoc = '<body style="font:18px system-ui;padding:24px;color:#0f172a">📴 Il faut internet la première fois pour ouvrir cette page.<br><br>يلزم الإنترنت أول مرة.<br><br><button onclick="parent.HG.reload()" style="font-size:18px;padding:12px 18px">Réessayer</button></body>';
+      fr._retry = function () { fr._retry = null; loadPage(t, fr); };
+      fr.srcdoc = '<body style="font:18px system-ui;padding:24px;color:#0f172a">📴 Il faut internet la première fois pour ouvrir cette page.<br><br>يلزم الإنترنت أول مرة.<br><br>La page s\'ouvrira toute seule dès que la connexion revient.<br><br><button onclick="parent.HG.retry()" style="font-size:18px;padding:12px 18px">Réessayer</button></body>';
     });
   }
 
@@ -174,11 +175,19 @@
     CUR = t.id; LS.setItem('hg_tab_' + CFG.app, t.id);
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button[data-t]'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t.id); });
     Object.keys(FR).forEach(function (k) { FR[k].style.display = k === t.id ? 'block' : 'none'; });
-    if (!FR[t.id]) {
-      var fr = document.createElement('iframe'); fr.className = 'pg'; FR[t.id] = fr; $('frames').appendChild(fr);
-      if (t.src) fr.src = t.src; else loadPage(t, fr);
-    }
+    if (!FR[t.id]) make(t, true);
   }
+  function make(t, visible) {
+    var fr = document.createElement('iframe'); fr.className = 'pg'; fr.style.display = visible ? 'block' : 'none';
+    FR[t.id] = fr; $('frames').appendChild(fr);
+    if (t.src) fr.src = t.src; else loadPage(t, fr);
+  }
+  // Ouvre aussi les autres onglets en arrière-plan : chaque page et ses données sont gardées sur le téléphone dès la première ouverture
+  function preload() {
+    var rest = CFG.tabs.filter(function (t) { return !t.href && !FR[t.id]; });
+    (function next(i) { if (i >= rest.length) return; if (!FR[rest[i].id]) make(rest[i], false); setTimeout(function () { next(i + 1); }, 2500); })(0);
+  }
+  function retryAll() { Object.keys(FR).forEach(function (k) { if (FR[k]._retry) FR[k]._retry(); }); }
   function status() {
     var el = $('pill'); if (!el) return;
     var n = queue().length + (CFG.app === 'distribution' ? jget('hc_q', []).length : 0);
@@ -226,7 +235,7 @@
     $('ksv').onclick = function () { var v = $('kk').value.trim(); if (!v) return; LS.setItem(KEYNAME, v); location.reload(); };
   }
 
-  window.HG = { runner: runner, sync: sync, status: status, reload: function () { location.reload(); } };
+  window.HG = { runner: runner, sync: sync, status: status, reload: function () { location.reload(); }, retry: function () { retryAll(); } };
   document.addEventListener('DOMContentLoaded', function () {
     var tabs = $('tabs');
     CFG.tabs.forEach(function (t) {
@@ -235,12 +244,12 @@
       b.onclick = function () { show(t.id); }; tabs.appendChild(b);
     });
     var pill = document.createElement('button'); pill.id = 'pill'; pill.className = 'pill'; pill.onclick = panel; tabs.appendChild(pill);
-    if (!key()) askKey(); else show(LS.getItem('hg_tab_' + CFG.app) || CFG.tabs[0].id);
+    if (!key()) askKey(); else { show(LS.getItem('hg_tab_' + CFG.app) || CFG.tabs[0].id); setTimeout(preload, 1500); }
     status();
   });
-  window.addEventListener('online', function () { ONLINE = true; sync().catch(function () {}); status(); });
+  window.addEventListener('online', function () { ONLINE = true; sync().catch(function () {}); retryAll(); status(); });
   window.addEventListener('offline', function () { ONLINE = false; status(); });
-  setInterval(function () { if (queue().length && !syncing) sync().catch(function () {}); else status(); }, 20000);
+  setInterval(function () { if (queue().length && !syncing) sync().catch(function () {}); else status(); retryAll(); }, 20000);
   setTimeout(function () { sync().catch(function () {}); }, 3000);
   if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register(CFG.sw || 'sw.js', { scope: CFG.swScope || './' }).catch(function () {}); });
 })();
