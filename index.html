@@ -426,7 +426,7 @@ var PCSS='#printv{font-family:Arial,Helvetica,sans-serif;color:#000;background:#
   '#printv .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}#printv .sg div{border-top:1px solid #000;height:36px;padding-top:2px;font-size:9.5px}'+
   '#printv .pb{page-break-after:always;break-after:page}'+
   '@media print{#printv .pbar{display:none}#printv .copy{margin:0;padding:0}@page{size:A4;margin:8mm}#printv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-  '@media screen{#printv{overflow-x:auto}}';
+  '@media screen{#printv{overflow-x:hidden;background:#cbd5e1;min-height:100vh}#printv .pv{padding:8px 0}#printv .copy{background:#fff;padding:6mm 4mm;margin:0 auto 8px;box-shadow:0 1px 4px rgba(0,0,0,.25);box-sizing:content-box}#printv .pb{height:0}}';
 function fit(){ var H=281*96/25.4-6; var c=document.querySelectorAll('#printv .copy'); for(var i=0;i<c.length;i++){ c[i].style.zoom=1; var h=c[i].offsetHeight; if(h>H) c[i].style.zoom=(H/h).toFixed(3); } }
 function cell(v,show){ return '<td class="n">'+(show?v:'')+'</td>'; }
 function dh(v){ return fmt(v)+' DH'; }
@@ -465,16 +465,23 @@ function copy(b,ex){
     '<div class="sg"><div>Responsable du chargement</div><div>Vendeur (matin)</div><div>Retour et argent reçus par</div><div>Vendeur (soir)</div></div></div>';
 }
 var SCROLLY=0;
+function screenFit(){
+  var pv=$('pv'); if(!pv) return;
+  var w=190*96/25.4+16; pv.style.zoom=Math.min(1,(window.innerWidth-8)/w).toFixed(3);
+}
+function printFit(){ var pv=$('pv'); if(pv) pv.style.zoom=1; fit(); }
 function printBon(b){
   SCROLLY=window.scrollY||0;
   var p=$('printv');
   p.innerHTML='<style>'+PCSS+'</style><div class="pbar"><button id="pgo">🖨 Imprimer · طباعة</button><button id="pclose" style="background:#e5e7eb">Fermer · إغلاق</button></div>'+
-    copy(b,'chauffeur · السائق')+'<div class="pb"></div>'+copy(b,'société · الشركة');
-  document.body.classList.add('printing'); window.scrollTo(0,0); fit();
-  $('pgo').onclick=function(){ fit(); window.print(); };
+    '<div class="pv" id="pv">'+copy(b,'chauffeur · السائق')+'<div class="pb"></div>'+copy(b,'société · الشركة')+'</div>';
+  document.body.classList.add('printing'); window.scrollTo(0,0); printFit(); screenFit();
+  $('pgo').onclick=function(){ printFit(); window.print(); setTimeout(screenFit,500); };
   $('pclose').onclick=function(){ document.body.classList.remove('printing'); p.innerHTML=''; window.scrollTo(0,SCROLLY); };
 }
-window.addEventListener('beforeprint',function(){ if(document.body.classList.contains('printing')) fit(); });
+window.addEventListener('beforeprint',function(){ if(document.body.classList.contains('printing')) printFit(); });
+window.addEventListener('afterprint',function(){ if(document.body.classList.contains('printing')) screenFit(); });
+window.addEventListener('resize',function(){ if(document.body.classList.contains('printing')) screenFit(); });
 
 google.script.run.withSuccessHandler(init).withFailureHandler(function(e){ $('app').innerHTML='<div class="card">Erreur : '+esc(e.message)+'</div>'; }).getChargementInit(today());
 </script>

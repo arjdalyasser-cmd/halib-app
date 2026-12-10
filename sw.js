@@ -1,5 +1,5 @@
 /* Halib Compta : garde l'application sur le téléphone pour qu'elle s'ouvre sans internet. */
-var V = 'hc-v3';
+var V = 'hc-v4';
 var FILES = ['./', 'index.html', 'offline.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 function key(url) { var u = new URL(url); u.search = ''; u.hash = ''; if (u.pathname.slice(-1) === '/') u.pathname += 'index.html'; return u.href; }
 self.addEventListener('install', function (e) {
