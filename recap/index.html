@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Halib Récap</title>
+<meta name="theme-color" content="#b45309">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a;padding-bottom:30px}
+  header{position:sticky;top:0;z-index:5;background:#b45309;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px}
+  header h1{margin:0 0 8px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+  header h1 small{font-size:12px;font-weight:600;opacity:.9}
+  .seg{display:flex;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
+  .seg button{flex:1;border:0;background:none;color:#fff;font-size:16px;font-weight:700;padding:9px 4px;border-radius:8px}
+  .seg button.on{background:#fff;color:#b45309}
+  .nav{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .nav button{border:0;background:rgba(255,255,255,.2);color:#fff;font-size:20px;width:44px;height:38px;border-radius:8px}
+  .nav div{flex:1;text-align:center;font-weight:700;font-size:16px}
+  .card{background:#fff;margin:10px 12px;border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .card h2{margin:0 0 8px;font-size:15px;color:#475569;text-transform:uppercase;letter-spacing:.3px}
+  .big{font-size:30px;font-weight:800}
+  .solde.pos .big{color:#15803d}.solde.neg .big{color:#b91c1c}
+  .row{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid #f1f5f9;font-size:16px}
+  .row:first-of-type{border-top:0}
+  .row b{font-variant-numeric:tabular-nums}
+  .row.sub{font-size:14px;color:#64748b;padding-left:12px}
+  .row.tot{font-weight:800;border-top:2px solid #e2e8f0}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 12px}
+  .tile{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .tile .l{font-size:13px;color:#64748b}.tile .v{font-size:20px;font-weight:800;margin-top:2px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:6px 4px;text-align:right;border-top:1px solid #f1f5f9;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  th{color:#64748b;font-weight:600;font-size:12px}
+  .muted{color:#64748b;font-size:13px;text-align:center;margin:8px}
+  .warn{color:#b45309;font-weight:700}
+  #key{position:fixed;inset:0;background:#f1f5f9;display:none;align-items:center;justify-content:center;z-index:20}
+  #key .card{width:88%;max-width:380px}
+  #key input{width:100%;font-size:20px;padding:12px;border:2px solid #cbd5e1;border-radius:10px;margin:8px 0}
+  #key button{width:100%;font-size:18px;padding:12px;border:0;border-radius:10px;background:#b45309;color:#fff;font-weight:700}
+  .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 Halib Récap <small id="st"></small></h1>
+  <div class="seg"><button data-p="jour">Jour</button><button data-p="semaine">Semaine</button><button data-p="mois">Mois</button></div>
+  <div class="nav"><button id="prev">‹</button><div id="titre"></div><button id="next">›</button></div>
+</header>
+<main id="app"></main>
+<div id="key"><div class="card"><h2>📊 Halib Récap</h2><label>Code d'accès Bureau · رمز الدخول</label><input id="kk" autocomplete="off" autocapitalize="off"><div id="kerr" style="color:#b91c1c"></div><button id="ksv">OK</button></div></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxvNyFAt-V9lImP3qAyIxPH-OBnoNr-AsniGS6N33ZDqCbfX4o7O3NFWm70kCCdovepFA/exec';
+  var LS = localStorage, $ = function (i) { return document.getElementById(i); };
+  var mk = location.hash.match(/k=([^&]+)/);
+  if (mk) { LS.setItem('hb_key', decodeURIComponent(mk[1])); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  function key() { return LS.getItem('hb_key') || ''; }
+  function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  var P = LS.getItem('hr_p') || 'jour', D = new Date(); D.setHours(12, 0, 0, 0);
+  function fmt(n) { n = Number(n) || 0; return n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }); }
+  function dh(n) { return fmt(n) + ' DH'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function call(fn, args) {
+    return new Promise(function (res, rej) {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var t = setTimeout(function () { if (ctl) ctl.abort(); rej(new Error('net')); }, 30000);
+      fetch(API, { method: 'POST', body: JSON.stringify({ key: key(), a: 'run', x: { fn: fn, args: args } }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { clearTimeout(t); if (j.ok) res(j.r); else { var e = new Error(j.error || 'Erreur'); e.server = true; rej(e); } })
+        .catch(function () { clearTimeout(t); rej(new Error('net')); });
+    });
+  }
+  function ck() { return 'hr_' + P + '_' + iso(D); }
+  function move(s) {
+    if (P === 'jour') D.setDate(D.getDate() + s);
+    else if (P === 'semaine') D.setDate(D.getDate() + 7 * s);
+    else { D.setDate(1); D.setMonth(D.getMonth() + s); }
+    load();
+  }
+  var REQ = 0;
+  function load() {
+    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-p') === P); });
+    var c = null; try { c = JSON.parse(LS.getItem(ck()) || 'null'); } catch (e) {}
+    if (c) render(c); else { $('titre').textContent = '…'; $('app').innerHTML = '<p class="muted"><span class="spin">⏳</span> Chargement…</p>'; }
+    $('st').innerHTML = '<span class="spin">⏳</span>';
+    var n = ++REQ;
+    call('getRecap', [P, iso(D)]).then(function (r) {
+      if (n !== REQ) return;
+      try { LS.setItem(ck(), JSON.stringify(r)); } catch (e) {}
+      render(r); $('st').textContent = '✓ ' + r.maj.slice(-5);
+    }, function (e) {
+      if (n !== REQ) return;
+      if (e.server && /accès|Réservé|رمز/i.test(e.message)) return askKey(e.message);
+      $('st').textContent = c ? '📴 copie du ' + c.maj : '📴';
+      if (!c) $('app').innerHTML = '<p class="muted">📴 Pas de connexion. Les chiffres s\'afficheront dès que internet revient.</p>';
+    });
+  }
+  function rows(list) { return list.map(function (x) { return '<div class="row' + (x[2] ? ' ' + x[2] : '') + '"><span>' + esc(x[0]) + '</span><b>' + x[1] + '</b></div>'; }).join(''); }
+  function render(r) {
+    $('titre').textContent = (P === 'jour' ? '' : P === 'semaine' ? 'Semaine ' : 'Mois ') + r.titre;
+    var v = r.ventes, s = r.solde, h = '';
+    h += '<div class="card solde ' + (s.solde >= 0 ? 'pos' : 'neg') + '"><h2>Solde estimé</h2><div class="big">' + dh(s.solde) + '</div>' +
+      '<div class="muted" style="text-align:left;margin:4px 0 0">Argent versé ' + dh(s.entrees) + ' − dépenses ' + dh(s.sorties) + '</div></div>';
+    h += '<div class="tiles">' +
+      '<div class="tile"><div class="l">💰 Versé</div><div class="v">' + dh(v.verse) + '</div></div>' +
+      '<div class="tile"><div class="l">🚚 Unités vendues</div><div class="v">' + fmt(v.vendu) + '</div></div>' +
+      '<div class="tile"><div class="l">🥛 Lait accepté</div><div class="v">' + fmt(r.lait.litres) + ' L</div></div>' +
+      '<div class="tile"><div class="l">🏭 Fabriqué</div><div class="v">' + fmt(r.production.unites) + ' u</div></div></div>';
+    h += '<div class="card"><h2>💰 Argent</h2>' + rows([
+      ['Versé par les secteurs', dh(v.verse)], ['dont espèces', dh(v.especes), 'sub'], ['dont banque', dh(v.banque), 'sub'],
+      ['Dépenses des camions', dh(v.depenses)]].concat(v.typesDep.map(function (t) { return [t.type, dh(t.montant), 'sub']; })).concat([
+      ['Commissions vendeurs', dh(v.commission)], ['Lait reçu à payer', dh(r.lait.montant)],
+      ['Factures d\'achat TTC', dh(r.achats.ttc)], ['dont pas encore payé', dh(r.achats.nonPaye), 'sub'],
+      ['Achats Albane', dh(r.albane.achat)], ['Charges de l\'entreprise', dh(r.charges.total)]]).concat(r.charges.categories.map(function (c) { return [c.cat, dh(c.montant), 'sub']; })).concat([
+      ['Solde estimé', dh(s.solde), 'tot']])) + '</div>';
+    if (r.secteurs.length) {
+      h += '<div class="card"><h2>🚚 Secteurs</h2><table><tr><th>Secteur</th><th>Vendu</th><th>Versé</th><th>Dép.</th><th>Com.</th></tr>' +
+        r.secteurs.map(function (o) { return '<tr><td>' + esc(o.secteur) + (o.sansRetour ? ' <span class="warn" title="bons sans retour">⚠' + o.sansRetour + '</span>' : '') + '</td><td>' + fmt(o.vendu) + '</td><td>' + fmt(o.verse) + '</td><td>' + fmt(o.depenses) + '</td><td>' + fmt(o.commission) + '</td></tr>'; }).join('') +
+        '<tr style="font-weight:800"><td>Total</td><td>' + fmt(v.vendu) + '</td><td>' + fmt(v.verse) + '</td><td>' + fmt(v.depenses) + '</td><td>' + fmt(v.commission) + '</td></tr></table>' +
+        '<div class="muted" style="text-align:left">' + v.bons + ' bons de chargement' + (v.sansRetour ? ' · <span class="warn">⚠ ' + v.sansRetour + ' sans retour saisi</span>' : '') + '</div></div>';
+    }
+    if (r.lait.fournisseurs.length) h += '<div class="card"><h2>🥛 Lait reçu</h2>' + rows(r.lait.fournisseurs.map(function (f) { return [f.fournisseur, fmt(f.litres) + ' L · ' + dh(f.montant)]; }).concat([['Total', fmt(r.lait.litres) + ' L · ' + dh(r.lait.montant), 'tot']])) + '</div>';
+    if (r.production.produits.length) h += '<div class="card"><h2>🏭 Production</h2>' + rows(r.production.produits.map(function (p) { return [p.produit, fmt(p.unites) + ' u · ' + fmt(p.cu) + ' DH/u']; }).concat([['Coût total', dh(r.production.cout), 'tot']])) + '</div>';
+    h += '<p class="muted">Mis à jour le ' + esc(r.maj) + '</p>';
+    $('app').innerHTML = h;
+  }
+  function askKey(msg) {
+    LS.removeItem('hb_key'); $('key').style.display = 'flex'; $('kerr').textContent = msg || '';
+    $('ksv').onclick = function () { var v = $('kk').value.trim(); if (!v) return; LS.setItem('hb_key', v); $('key').style.display = 'none'; load(); };
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.onclick = function () { P = b.getAttribute('data-p'); LS.setItem('hr_p', P); D = new Date(); D.setHours(12, 0, 0, 0); load(); }; });
+  $('prev').onclick = function () { move(-1); }; $('next').onclick = function () { move(1); };
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && key()) load(); });
+  if (!key()) askKey(); else load();
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(function () {}); });
+})();
+</script>
+</body>
+</html>
