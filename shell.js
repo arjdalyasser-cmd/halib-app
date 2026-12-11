@@ -68,7 +68,9 @@
     return best ? jget(best, undefined) : undefined;
   }
   function offlineRead(fn, args) {
-    var c = cget(fn, args); if (c !== undefined) return c;
+    var c = cget(fn, args);
+    if (c !== undefined && INLIST[fn]) { var t = INLIST[fn], l = cget(t[0], t[2] ? [args[0]] : []); if (l !== undefined) { c = JSON.parse(JSON.stringify(c)); c[t[1]] = l; } }
+    if (c !== undefined) return c;
     if (fn === 'getSecteurJourInit' || fn === 'getAlbaneInit') {
       var o = anyCached(fn); if (o === undefined) return undefined;
       o = JSON.parse(JSON.stringify(o));
@@ -81,30 +83,121 @@
     return undefined;
   }
   function read(fn, args) {
-    return call('run', { fn: fn, args: args }, 12000).then(function (r) { cset(fn, args, r); alias(fn, args, r); status(); return r; }, function (e) {
+    return call('run', { fn: fn, args: args }, 12000).then(function (r) { cset(fn, args, r); alias(fn, args, r); status(); return overlay(fn, args, r); }, function (e) {
       status();
       if (e.server) { if (badKey(e)) askKey(e.message); throw e; }
       var c = offlineRead(fn, args);
       if (c === undefined) throw new Error('Il faut internet la première fois · يلزم الإنترنت أول مرة');
-      return c;
+      return overlay(fn, args, c);
     });
+  }
+
+  // ---------- saisie instantanée : la liste est mise à jour tout de suite sur le téléphone ----------
+  function hex8() { var h = ''; for (var i = 0; i < 8; i++) h += Math.floor(Math.random() * 16).toString(16); return h; }
+  function r2(x) { return Math.round((Number(x) || 0) * 100) / 100; }
+  function num(x) { return Number(x) || 0; }
+  function articles() {
+    var a = anyCached('getArticles') || (anyCached('getAchatInit') || {}).articles || (anyCached('getProductionInit') || {}).articles || [];
+    var m = {}; a.forEach(function (x) { m[x.nom] = x; }); return m;
+  }
+  function byId(L, id) { return L.filter(function (x) { return String(x.id) !== String(id); }); }
+  // Nouvelle saisie : le numéro est choisi par le téléphone, le Google Sheet garde le même
+  var NID = { saveEntry: 'R-', saveSortie: 'S-', saveProduction: 'P-', saveAlbane: 'AL-', saveFacture: 'F-', saveCharge: 'C-' };
+  var CHECK = {
+    saveEntry: function (e) { var r = Number(e.recus), f = num(e.refuses); if (!e.fournisseur) throw new Error('Fournisseur manquant'); if (!(r > 0)) throw new Error('Litres invalides'); if (f < 0 || f > r) throw new Error('Litres refusés invalides'); },
+    saveSortie: function (s) { if (!s.article) throw new Error('Article manquant'); if (!(Number(s.qte) > 0)) throw new Error('Quantité invalide'); },
+    saveSecteurJour: function (f) {
+      if (!f.secteur) throw new Error('Secteur manquant');
+      var e = num(f.especes), b = num(f.banque), d = Object.keys(f.dep || {}).some(function (k) { return num(f.dep[k]) > 0; });
+      if (e < 0 || b < 0) throw new Error('Montant invalide');
+      if (!(e + b > 0) && !d) throw new Error('Rien à enregistrer');
+      if (e + b > 0 && !String(f.vendeur || '').trim()) throw new Error('Vendeur manquant');
+    },
+    saveProduction: function (p) { if (!p.produit) throw new Error('Produit inconnu'); if (!(num(p.caisses) + num(p.unites) > 0)) throw new Error('Quantité fabriquée manquante'); if (num(p.lait) < 0) throw new Error('Litres de lait invalides'); },
+    saveAlbane: function (l) { if (!(l.lignes || []).some(function (x) { return num(x.caisses) + num(x.unites) > 0; })) throw new Error('Aucune quantité'); },
+    saveFacture: function (f) { if (!f.fournisseur) throw new Error('Fournisseur manquant'); if (!f.lignes || !f.lignes.length) throw new Error('Aucune ligne'); },
+    saveCharge: function (c) { if (!c.cat) throw new Error('Catégorie manquante'); if (!(Number(c.montant) > 0)) throw new Error('Montant invalide'); }
+  };
+  var APPLY = {
+    saveEntry: function (L, a) {
+      var e = a[0], id = e.id || e.nid, o = { id: id, seance: String(e.seance || ''), fournisseur: String(e.fournisseur), recus: num(e.recus), refuses: num(e.refuses), acceptes: num(e.recus) - num(e.refuses), note: String(e.note || '') };
+      var i = -1; L.forEach(function (x, k) { if (String(x.id) === String(id)) i = k; });
+      if (i >= 0) L[i] = o; else L.push(o); return L;
+    },
+    deleteEntry: function (L, a) { return byId(L, a[0]); },
+    saveSortie: function (L, a) { var s = a[0], ar = articles()[s.article] || {}; L.push({ id: s.nid, article: String(s.article), qte: num(s.qte), unite: String(ar.unite || ''), personne: String(s.personne || ''), note: String(s.note || '') }); return L; },
+    deleteSortie: function (L, a) { return byId(L, a[0]); },
+    saveSecteurJour: function (L, a) {
+      var f = a[0], e = num(f.especes), b = num(f.banque), dep = {}, t = 0;
+      Object.keys(f.dep || {}).forEach(function (k) { var m = num(f.dep[k]); if (m > 0) { dep[k] = r2(m); t += m; } });
+      L = L.filter(function (x) { return x.secteur !== f.secteur; });
+      var v = r2(e + b);
+      L.push({ secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: r2(e), banque: r2(b), ventes: v, dep: dep, depTot: r2(t), note: String(f.note || ''), par: String(f.par || ''), commission: v > 4000 ? r2(v * 0.015) : 0 });
+      return L.sort(function (x, y) { return x.secteur < y.secteur ? -1 : 1; });
+    },
+    deleteSecteurJour: function (L, a) { return L.filter(function (x) { return x.secteur !== a[1]; }); },
+    saveProduction: function (L, a) {
+      var p = a[0], pi = anyCached('getProductionInit') || {}, pr = (pi.produits || []).filter(function (x) { return x.nom === p.produit; })[0] || {}, am = articles();
+      var c = num(p.caisses), u = num(p.unites);
+      L.push({ id: p.nid, produit: String(p.produit), total: c * num(pr.upc) + u, caisses: c, unites: u, lait: num(p.lait), cout: 0, cu: 0, resp: String(p.responsable || ''),
+        matieres: (p.lignes || []).filter(function (l) { return l.article && Number(l.qte) > 0; }).map(function (l) { return l.article + ' ' + Number(l.qte) + ' ' + ((am[l.article] || {}).unite || ''); }) });
+      return L;
+    },
+    deleteProduction: function (L, a) { return byId(L, a[0]); },
+    saveAlbane: function (L, a) {
+      var l = a[0], pm = {}; ((anyCached('getAlbaneInit') || {}).produits || []).forEach(function (x) { pm[x.nom] = x; });
+      var o = { id: l.nid, bl: String(l.bl || ''), par: String(l.par || ''), lignes: [], montant: 0, vente: 0 };
+      (l.lignes || []).forEach(function (x) { var p = pm[x.produit] || {}, c = num(x.caisses), u = num(x.unites), t = c * num(p.upc) + u; if (c + u <= 0) return;
+        o.lignes.push(x.produit + ' : ' + t + ' u'); o.montant += t * num(p.achat); o.vente += t * num(p.vente); });
+      o.montant = r2(o.montant); o.vente = r2(o.vente); L.push(o); return L;
+    },
+    deleteAlbane: function (L, a) { return byId(L, a[0]); },
+    saveFacture: function (L, a) {
+      var f = a[0], am = articles(), ttc = 0;
+      f.lignes.forEach(function (l) { var q = num(l.qte), pu = num(l.pu), ht = ((am[l.article] || {}).unite === 'forfait' && !q) ? pu : r2(q * pu); ttc += ht + r2(ht * num(l.tva) / 100); });
+      L.unshift({ id: f.nid, date: f.date, fournisseur: String(f.fournisseur), numero: String(f.numero || ''), ttc: r2(ttc), lignes: f.lignes.length, paye: f.paye ? 'Oui' : 'Non' });
+      return L.slice(0, 25);
+    },
+    deleteFacture: function (L, a) { return byId(L, a[0]); },
+    saveCharge: function (L, a) {
+      var c = a[0], mois = /^\d{4}-\d{2}$/.test(c.mois || '') ? c.mois : String(c.date).slice(0, 7);
+      L.unshift({ id: c.nid, date: c.date, mois: mois, cat: String(c.cat), libelle: String(c.libelle || ''), montant: num(c.montant), paiement: String(c.paiement || '') });
+      return L.slice(0, 30);
+    },
+    deleteCharge: function (L, a) { return byId(L, a[0]); }
+  };
+  // Lecture -> liste concernée (les pages "Init" contiennent la liste dans un champ)
+  var INLIST = { getSecteurJourInit: ['listSecteurJour', 'jour', true], getAlbaneInit: ['listAlbane', 'liste', true], getAchatInit: ['listFactures', 'factures', false], getChargeInit: ['listCharges', 'liste', false] };
+  function pendingOn(listFn, listArgs, L) {
+    var k = JSON.stringify(listArgs || []);
+    queue().forEach(function (o) {
+      var m = WRITES[o.fn] && WRITES[o.fn](o.args);
+      if (m && m[0] === listFn && JSON.stringify(m[1]) === k && APPLY[o.fn]) { try { L = APPLY[o.fn](L, o.args) || L; } catch (e) {} }
+    });
+    return L;
+  }
+  function overlay(fn, args, r) {
+    if (r === undefined || r === null || !queue().length) return r;
+    r = JSON.parse(JSON.stringify(r));
+    if (INLIST[fn]) { var t = INLIST[fn]; if (Array.isArray(r[t[1]])) r[t[1]] = pendingOn(t[0], t[2] ? [args[0]] : [], r[t[1]]); return r; }
+    if (Array.isArray(r) && /^list/.test(fn)) return pendingOn(fn, args, r);
+    return r;
   }
 
   // ---------- saisies en attente ----------
   function queue() { return jget(QK, []); }
-  var RESULTS = {}, WAIT = {}, syncing = null;
+  var syncing = null;
   function write(fn, args) {
+    if (CHECK[fn]) CHECK[fn](args[0] || {});
+    if (NID[fn] && args[0] && typeof args[0] === 'object' && !args[0].id && !args[0].nid) args[0].nid = NID[fn] + hex8();
+    var m = WRITES[fn](args), before;
+    if (m) { before = cget(m[0], m[1]); if (before === undefined && !/^list/.test(m[0])) before = []; }
     var op = { op: uid(), fn: fn, args: args, t: Date.now() };
-    var q = queue(); q.push(op); jset(QK, q); WAIT[op.op] = 1; status();
-    return trySync(8000).then(function () {
-      delete WAIT[op.op];
-      var d = RESULTS[op.op];
-      if (d) { delete RESULTS[op.op]; if (!d.ok) throw new Error(d.error); if (d.r !== undefined && d.r !== null) { var m = WRITES[fn](args); if (m) cset(m[0], m[1], d.r); return d.r; } }
-      else toast('📱 Enregistré sur le téléphone · محفوظ في الهاتف — envoi dès que internet revient');
-      var m2 = WRITES[fn](args);
-      if (!m2) return (args[0] && args[0].lignes) ? args[0].lignes.length : 0;
-      var c = cget(m2[0], m2[1]); return c === undefined ? [] : c;
-    });
+    var q = queue(); q.push(op); jset(QK, q); status();
+    if (!ONLINE || navigator.onLine === false) toast('📱 Enregistré sur le téléphone · محفوظ في الهاتف — envoi dès que internet revient');
+    setTimeout(function () { sync().catch(function () {}); }, 0);
+    if (!m) return Promise.resolve((args[0] && args[0].lignes) ? args[0].lignes.length : 0);
+    return Promise.resolve(pendingOn(m[0], m[1], JSON.parse(JSON.stringify(before || []))));
   }
   function sync() {
     if (syncing) return syncing;
@@ -114,8 +207,9 @@
       var done = {}, errs = jget(EK, []);
       (r.done || []).forEach(function (d) {
         done[d.op] = 1;
-        if (WAIT[d.op]) RESULTS[d.op] = d;
-        else if (!d.ok) { var o = batch.filter(function (b) { return b.op === d.op; })[0] || {}; errs.push({ fn: o.fn, error: d.error, t: o.t }); }
+        var o = batch.filter(function (b) { return b.op === d.op; })[0] || {};
+        if (!d.ok) { errs.push({ fn: o.fn, error: d.error, t: o.t }); toast('⚠ ' + (LABEL[o.fn] || o.fn) + ' : ' + d.error); }
+        else if (d.r !== undefined && d.r !== null && o.fn && WRITES[o.fn]) { var m = WRITES[o.fn](o.args); if (m) cset(m[0], m[1], d.r); }
       });
       jset(EK, errs.slice(-10));
       jset(QK, queue().filter(function (o) { return !done[o.op]; }));
