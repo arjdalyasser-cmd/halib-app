@@ -148,6 +148,7 @@
       sync().then(function () { clearTimeout(t); res(); }, function () { clearTimeout(t); res(); });
     });
   }
+  function bg() { setTimeout(function () { sync().catch(function () {}); }, 0); }
   function notify(date) { if (typeof window.onBonsUpdate === 'function') { try { window.onBonsUpdate(date, view(date)); } catch (e) {} } }
   function refreshList(date) {
     if (queue().length) return sync().catch(function () {});
@@ -222,7 +223,7 @@
       check(b.secteur, 'Secteur manquant'); check(lignesDe(b).length, 'Aucune quantité');
       var tmp = 'TMP-' + Date.now().toString(36).toUpperCase().slice(-5);
       push({ op: uid(), fn: 'saveChargement', arg: clone(b), date: b.date, tmp: tmp });
-      return trySync(8000).then(function () { return { id: real(tmp), bons: view(b.date) }; });
+      bg(); return { id: real(tmp), bons: view(b.date) };
     },
     modifierChargement: function (b) {
       check(b.id, 'Bon manquant'); check(b.secteur, 'Secteur manquant'); check(lignesDe(b).length, 'Aucune quantité');
@@ -232,22 +233,22 @@
         lignesDe(b).forEach(function (l) { var a = old[l.produit]; if (a && (a.rt || 0) + (a.pt || 0) > l.t) throw new Error('Le retour déjà saisi est plus grand que le nouveau chargement : ' + l.produit); });
       }
       push({ op: uid(), fn: 'modifierChargement', arg: clone(b), date: b.date });
-      return trySync(8000).then(function () { return { id: real(b.id), bons: view(b.date) }; });
+      bg(); return { id: real(b.id), bons: view(b.date) };
     },
     saveRetour: function (r) {
       push({ op: uid(), fn: 'saveRetour', arg: clone(r), date: r.date });
-      return trySync(8000).then(function () { return view(r.date); });
+      bg(); return view(r.date);
     },
     saveArgentChargement: function (f) {
       var e = Number(f.especes) || 0, b = Number(f.banque) || 0;
       check(f.secteur, 'Secteur manquant');
       if (e + b > 0) check(String(f.vendeur || '').trim(), 'Vendeur manquant');
       push({ op: uid(), fn: 'saveArgentChargement', arg: clone(f), date: f.date });
-      return trySync(8000).then(function () { return view(f.date); });
+      bg(); return view(f.date);
     },
     deleteChargement: function (id, date) {
       push({ op: uid(), fn: 'deleteChargement', arg: { id: id, date: date }, date: date });
-      return trySync(8000).then(function () { return view(date); });
+      bg(); return view(date);
     }
   };
   function Runner(s, f) { this._s = s; this._f = f; }
@@ -262,7 +263,7 @@
   window.google = { script: { run: new Runner() } };
 
   // ---------- envoi automatique ----------
-  window.HC = { sync: sync, status: status, isTmp: function (id) { return String(id).indexOf('TMP-') === 0; } };
+  window.HC = { sync: sync, status: status, real: real, wait: trySync, online: function () { return ONLINE && navigator.onLine !== false; }, isTmp: function (id) { return String(id).indexOf('TMP-') === 0; } };
   window.addEventListener('online', function () { ONLINE = true; sync().catch(function () {}); status(); });
   window.addEventListener('offline', function () { ONLINE = false; status(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && window.DATE) refreshList(window.DATE); });
