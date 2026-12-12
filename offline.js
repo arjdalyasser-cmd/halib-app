@@ -59,7 +59,8 @@
         return { produit: p.nom, origine: p.origine, upc: p.upc, c: c, u: u, t: t, rc: '', ru: '', rt: 0, pc: '', pu: '', pt: 0, vendu: t };
       });
   }
-  function commission(v) { return v > 4000 ? Math.round(v * 1.5) / 100 : 0; }
+  var SANS_COM = ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin'];
+  function commission(v, s) { if (SANS_COM.indexOf(String(s)) >= 0) return 0; return v > 4000 ? Math.round(v * 1.5) / 100 : 0; }
   var APPLY = {
     saveChargement: function (L, b, o) {
       var arg = null; L.forEach(function (x) { if (x.secteur === b.secteur && x.argent) arg = x.argent; });
@@ -102,7 +103,7 @@
       var e = Number(f.especes) || 0, b = Number(f.banque) || 0, dep = {}, dt = 0;
       Object.keys(f.dep || {}).forEach(function (k) { var v = Number(f.dep[k]) || 0; if (v > 0) { dep[k] = v; dt += v; } });
       var a = { secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: e, banque: b, ventes: e + b,
-        dep: dep, depTot: dt, note: f.note || '', par: f.par || '', commission: commission(e + b) };
+        dep: dep, depTot: dt, note: f.note || '', par: f.par || '', commission: commission(e + b, f.secteur) };
       L.forEach(function (x) { if (x.secteur === f.secteur) { x.argent = a; x.pending = true; } });
     },
     deleteChargement: function (L, d) {
