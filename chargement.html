@@ -171,8 +171,8 @@ function pcs(k){ var e=$('pc_'+k), i=document.querySelector('[data-k="'+k+'"][da
 function head(t,back){ $('ttl').textContent=t; var b=$('back'); b.style.display=back?'':'none'; b.onclick=back||null; }
 function bar(html){ var b=$('bar'); if(html==null){ b.style.display='none'; b.innerHTML=''; } else { b.innerHTML=html; b.style.display='block'; } }
 function err(t){ var e=$('berr'); if(e){ e.textContent=t||''; e.style.display=t?'block':'none'; } }
-function prog(n){ return '<div class="prog">'+[1,2,3].map(function(i){ return '<div class="'+(i<=n?'on':'')+'"></div>'; }).join('')+'</div>'+
-  '<div class="stepl">Étape '+n+'/3 · '+['','القطاع · Secteur','المنتجات · Produits','التأكيد · Vérifier'][n]+'</div>'; }
+function prog(n,lab){ return '<div class="prog">'+[1,2,3].map(function(i){ return '<div class="'+(i<=n?'on':'')+'"></div>'; }).join('')+'</div>'+
+  '<div class="stepl">Étape '+n+'/3 · '+(lab||['','القطاع · Secteur','المنتجات · Produits','التأكيد · Vérifier'])[n]+'</div>'; }
 
 // ---------- accueil ----------
 function init(d){
@@ -337,7 +337,7 @@ function openRet(b){
   retStep1();
 }
 function retHead(n,back){ head('🌙 '+(SAR[RET.secteur]||RET.secteur),back); top0();
-  return prog(n)+'<div class="card" style="padding:10px 14px"><b>'+['','1. Invendus · المرجوع','2. Périmés · الفاسد','3. Vérifier · تأكيد'][n]+'</b> <span class="muted">· '+esc(idTxt(RET.id))+' · 👤 '+esc(RET.vendeur||'—')+'</span></div>'; }
+  return prog(n,['','المرجوع · Invendus','الفاسد · Périmés','التأكيد · Vérifier'])+'<div class="card" style="padding:10px 14px"><b>🌙 Retour du soir · الرجوع</b> <span class="muted">· '+esc(idTxt(RET.id))+' · 👤 '+esc(RET.vendeur||'—')+'</span></div>'; }
 function pname(nom){ var n=nm(nom); return n.ar?'<div class="a">'+esc(n.ar)+'</div><div class="b">'+esc(n.fr)+'</div>':'<div class="a" style="direction:ltr">'+esc(n.fr)+'</div>'; }
 function retStep1(){
   var h=retHead(1,home)+
