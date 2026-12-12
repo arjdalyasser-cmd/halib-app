@@ -87,7 +87,7 @@
   .rl .ln .k{flex:1;font-size:14px;font-weight:700}
   .rl .ln .k.r{color:#4338ca}.rl .ln .k.x{color:#b45309}
   .rl .cap{font-size:11px;color:#64748b;text-align:center}
-  .rl.bad{background:#fef2f2}
+  .rl.bad,.pr.bad{background:#fef2f2}
   .chk{width:100%;border-collapse:collapse;font-size:16px}
   .chk td{padding:9px 4px;border-bottom:1px solid #eef2f7}.chk td.n{text-align:right;font-weight:800;white-space:nowrap}
   .muted{color:#64748b;font-size:14px}
@@ -121,7 +121,7 @@ function nbC(t,upc,c){ return upc>0 ? Math.ceil(t/upc) : Math.ceil(c||0); }
 function secName(s){ return SAR[s] ? s+' · '+SAR[s] : s; }
 function $(id){ return document.getElementById(id); }
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function num(v){ return parseFloat(String(v==null?'':v).replace(',','.').replace(/\s/g,'')); }
+function num(v){ var t=String(v==null?'':v).replace(/[\u0660-\u0669]/g,function(c){ return c.charCodeAt(0)-0x660; }).replace(/[\u06F0-\u06F9]/g,function(c){ return c.charCodeAt(0)-0x6F0; }).replace(/[,\u066B\u060C]/g,'.').replace(/[\s\u066C]/g,''); return parseFloat(t); }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
 function store(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 function load(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
@@ -132,7 +132,12 @@ function pmode(nom){ var m=mode(nom); return m.f===2 ? m : {f:1,u:'p',lab:'pièc
 function r2(n){ return Math.round(n*100)/100; }
 function inU(units,nom){ var m=mode(nom); return m.f===1 ? units+' u' : r2(units/m.f)+' '+m.u+' ('+units+' u)'; }
 function tin(k,dec){ var v=Q[k]; return '<input class="tin" data-k="'+k+'" inputmode="'+(dec?'decimal':'numeric')+'" placeholder="0" value="'+(v?v:'')+'">'; }
+// Quantité en kg ou litres : boutons − / + par pas (0,25 kg · 0,5 L) et équivalent en pièces
+function qin(k,nom,pm){ var m=pm?pmode(nom):mode(nom); if(m.f===1) return tin(k);
+  var v=Q[k]; return '<span class="stp sm"><button type="button" class="m" data-d="'+k+'" data-s="'+(1/m.f)+'">−</button><input class="tin" style="width:64px" data-k="'+k+'" data-f="'+m.f+'" inputmode="decimal" placeholder="0" value="'+(v?v:'')+'"><button type="button" class="p" data-i="'+k+'" data-s="'+(1/m.f)+'">+</button></span>'+
+    (m.u==='kg'?' <span class="muted" id="pc_'+k+'">'+(v?'= '+Math.round(v*m.f)+' p':'')+'</span>':''); }
 function fmt(n){ return (Math.round((Number(n)||0)*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2}); }
+function sold(b){ return (b.lignes||[]).reduce(function(a,x){ return a+(x.t>0?(Number(x.vendu)||0):0); },0); }
 function isTmp(id){ return HC.isTmp(id); }
 function idTxt(id){ return isTmp(id) ? 'N° en attente' : id; }
 function editBon(b){
@@ -151,15 +156,17 @@ function stp(k,sm){ var v=Q[k]; return '<div class="stp'+(sm?' sm':'')+'"><butto
 document.addEventListener('click',function(e){
   var t=e.target.closest ? e.target.closest('[data-i],[data-d]') : null; if(!t) return;
   var k=t.getAttribute('data-i')||t.getAttribute('data-d'), v=Q[k]||0;
-  v = t.hasAttribute('data-i') ? v+1 : Math.max(0,v-1);
-  Q[k]=v; var inp=document.querySelector('[data-k="'+k+'"]'); if(inp) inp.value=v?v:'';
+  var st=parseFloat(t.getAttribute('data-s'))||1;
+  v = t.hasAttribute('data-i') ? r2(v+st) : Math.max(0,r2(v-st));
+  Q[k]=v; pcs(k); var inp=document.querySelector('[data-k="'+k+'"]'); if(inp) inp.value=v?v:'';
   if(ONCALC) ONCALC();
 });
 document.addEventListener('input',function(e){
   var k=e.target.getAttribute && e.target.getAttribute('data-k'); if(!k) return;
-  Q[k]=Math.max(0,num(e.target.value)||0); if(ONCALC) ONCALC();
+  Q[k]=Math.max(0,num(e.target.value)||0); pcs(k); if(ONCALC) ONCALC();
 });
 
+function pcs(k){ var e=$('pc_'+k), i=document.querySelector('[data-k="'+k+'"][data-f]'); if(e&&i){ var f=+i.getAttribute('data-f'); e.textContent=Q[k]?'= '+Math.round(Q[k]*f)+' p':''; } }
 // ---------- en-tête, barre du bas ----------
 function head(t,back){ $('ttl').textContent=t; var b=$('back'); b.style.display=back?'':'none'; b.onclick=back||null; }
 function bar(html){ var b=$('bar'); if(html==null){ b.style.display='none'; b.innerHTML=''; } else { b.innerHTML=html; b.style.display='block'; } }
@@ -212,7 +219,7 @@ function render(l){
     var ar=SAR[b.secteur]||'';
     d.querySelector('.h').innerHTML=esc(ar||b.secteur)+' <small>'+esc(ar?b.secteur:'')+' · '+esc(idTxt(b.id))+'</small>';
     d.querySelector('.a').textContent=(b.vendeur?'👤 '+b.vendeur+' · ':'')+'📦 '+b.psOut+' petites'+(Number(b.gsOut)?' + '+b.gsOut+' grandes':'')+' · '+b.lignes.length+' produit(s)';
-    d.querySelector('.b').textContent='Chargé '+b.t+' u'+(b.retour?' · Retour '+b.rt+' · Périmé '+b.pt+' · Vendu '+(b.t-b.rt-b.pt):'');
+    d.querySelector('.b').textContent='Chargé '+b.t+' u'+(b.retour?' · Retour '+b.rt+' · Périmé '+b.pt+' · Vendu '+sold(b):'');
     d.querySelector('.tag').textContent=lab;
     d.querySelector('.c').textContent=b.argent?('💰 Versé '+fmt(b.argent.especes+b.argent.banque)+' DH · Dépenses '+fmt(b.argent.depTot)+' DH'):'';
     d.querySelector('.ar').onclick=function(){ if(!needName()) return; openArg(b); };
@@ -261,7 +268,7 @@ function stepProd(){
     var n=nm(p.nom), md=mode(p.nom);
     h+='<div class="pr" id="r'+i+'"><div class="nm">'+(n.ar?'<div class="a">'+esc(n.ar)+'</div><div class="b">'+esc(n.fr)+'</div>':'<div class="a" style="direction:ltr">'+esc(n.fr)+'</div>')+
       '<div class="b">1 caisse = '+(md.f===1?p.upc:r2(p.upc/md.f)+' '+md.u+' ('+p.upc+' u)')+(grande(p.nom)?' · grande caisse':'')+'</div>'+
-      '<div class="ux">+ '+tin('u'+i,md.f>1)+' '+md.lab+'</div></div>'+stp('c'+i)+'</div>';
+      '<div class="ux">+ '+qin('u'+i,p.nom)+' '+md.lab+'</div></div>'+stp('c'+i)+'</div>';
   });
   if(fam!==null) h+='</div>';
   $('app').innerHTML=h;
@@ -317,39 +324,87 @@ function doneScreen(L,bon,next,later){
 }
 
 // ---------- retour du soir ----------
+// Retour du soir en 3 étapes : 1. invendus  2. périmés / échange  3. vérifier
+var RX=[];
 function openRet(b){
-  RET=b; Q={}; top0();
+  RET=b; Q={}; RX=[]; top0();
   var v=function(z){ return z===''||z==null?0:Number(z)||0; };
   Q.rpc=v(b.psIn); Q.rgc=v(b.gsIn);
-  b.lignes.forEach(function(x,i){ var m=mode(x.produit); Q['rc'+i]=v(x.rc); Q['r'+i]=r2(v(x.ru)/m.f); Q['p'+i]=r2((v(x.pc)*x.upc+v(x.pu))/pmode(x.produit).f); });
-  head('🌙 Retour · '+(SAR[b.secteur]||b.secteur),home);
-  var h='<div class="card"><div style="font-size:20px;font-weight:800">'+esc(SAR[b.secteur]||b.secteur)+' <span class="muted">'+esc(SAR[b.secteur]?b.secteur:'')+' · '+esc(idTxt(b.id))+'</span></div>'+
-    '<div class="muted">👤 '+esc(b.vendeur||'—')+'</div></div>'+
-    '<div class="fam" style="background:#e0e7ff;color:#312e81">📦 Caisses vides rentrées · الصناديق الراجعة</div><div class="grp">'+
-    '<div class="pr"><div class="nm"><div class="a">صناديق صغيرة</div><div class="b">Petites caisses · sorties le matin : <b>'+b.psOut+'</b></div></div>'+tin('rpc')+'</div>'+
-    (Number(b.gsOut)?'<div class="pr"><div class="nm"><div class="a">صناديق كبيرة</div><div class="b">Grandes caisses (beurre) · sorties : <b>'+b.gsOut+'</b></div></div>'+tin('rgc')+'</div>':'')+
-    '</div><div class="fam" style="background:#f1f5f9;color:#0f172a">Produits · المنتجات <span class="muted" style="font-weight:600">— ↩ invendus · ⚠ périmés</span></div><div class="grp">';
-  b.lignes.forEach(function(x,i){ var n=nm(x.produit), md=mode(x.produit);
-    h+='<div class="rl" id="rl'+i+'"><div class="hd">'+esc(n.ar||n.fr)+' <small>'+esc(n.ar?n.fr:'')+' · chargé '+inU(x.t,x.produit)+'</small></div>'+
-      '<div class="ln"><div class="k r">↩ Retour · راجع</div><div class="two2"><div><div class="cap">caisses · صناديق</div>'+tin('rc'+i)+'</div><div><div class="cap">'+md.lab+'</div>'+tin('r'+i,md.f>1)+'</div></div></div>'+
-      '<div class="ln"><div class="k x">⚠ Périmé · فاسد<br><span class="muted" style="font-weight:600">'+pmode(x.produit).lab+'</span></div>'+tin('p'+i,pmode(x.produit).f>1)+'</div></div>';
+  RET.L=b.lignes.filter(function(x){ return x.t>0; });
+  RET.L.forEach(function(x,i){ var m=mode(x.produit), pm=pmode(x.produit);
+    Q['rc'+i]=v(x.rc); Q['r'+i]=r2(v(x.ru)/m.f); Q['p'+i]=r2((v(x.pc)*x.upc+v(x.pu))/pm.f); });
+  b.lignes.filter(function(x){ return !(x.t>0); }).forEach(function(x){ var j=RX.length; RX.push(x.produit); Q['x'+j]=r2((v(x.pc)*x.upc+v(x.pu))/pmode(x.produit).f); });
+  retStep1();
+}
+function retHead(n,back){ head('🌙 '+(SAR[RET.secteur]||RET.secteur),back); top0();
+  return prog(n)+'<div class="card" style="padding:10px 14px"><b>'+['','1. Invendus · المرجوع','2. Périmés · الفاسد','3. Vérifier · تأكيد'][n]+'</b> <span class="muted">· '+esc(idTxt(RET.id))+' · 👤 '+esc(RET.vendeur||'—')+'</span></div>'; }
+function pname(nom){ var n=nm(nom); return n.ar?'<div class="a">'+esc(n.ar)+'</div><div class="b">'+esc(n.fr)+'</div>':'<div class="a" style="direction:ltr">'+esc(n.fr)+'</div>'; }
+function retStep1(){
+  var h=retHead(1,home)+
+    '<div class="fam" style="background:#e0e7ff;color:#312e81">📦 Caisses vides rentrées · الصناديق الفارغة</div><div class="grp">'+
+    '<div class="pr"><div class="nm"><div class="a">صناديق صغيرة</div><div class="b">Petites caisses · sorties le matin : <b>'+RET.psOut+'</b></div></div>'+stp('rpc')+'</div>'+
+    (Number(RET.gsOut)?'<div class="pr"><div class="nm"><div class="a">صناديق كبيرة</div><div class="b">Grandes caisses (beurre) · sorties : <b>'+RET.gsOut+'</b></div></div>'+stp('rgc')+'</div>':'')+
+    '</div><div class="fam" style="background:#dbeafe;color:#1e3a8a">↩ Invendus rentrés · السلعة الراجعة</div><div class="grp">';
+  RET.L.forEach(function(x,i){ var md=mode(x.produit);
+    h+='<div class="pr" id="rl'+i+'"><div class="nm">'+pname(x.produit)+'<div class="b">Chargé le matin : <b>'+inU(x.t,x.produit)+'</b></div>'+
+      '<div class="ux">+ '+qin('r'+i,x.produit)+' '+md.lab+'</div></div>'+stp('rc'+i)+'</div>';
   });
   $('app').innerHTML=h+'</div>';
-  bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="sv">✔ Enregistrer le retour · حفظ</button>');
-  ONCALC=rcalc; rcalc(); $('sv').onclick=saveRet;
+  bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="nx">Périmés · التالي →</button>');
+  ONCALC=rcalc; rcalc();
+  $('nx').onclick=function(){ if(rcalc()) return; retStep2(); };
 }
+function retStep2(){
+  var h=retHead(2,retStep1)+'<div class="fam" style="background:#fef3c7;color:#78350f">⚠ Périmés échangés chez les clients · الفاسد</div><div class="grp">';
+  RET.L.forEach(function(x,i){ var pm=pmode(x.produit);
+    h+='<div class="pr" id="rl'+i+'"><div class="nm">'+pname(x.produit)+'<div class="b">'+pm.lab+'</div></div>'+(pm.f>1?qin('p'+i,x.produit,1):stp('p'+i))+'</div>'; });
+  RX.forEach(function(nom,j){ var pm=pmode(nom);
+    h+='<div class="pr has"><div class="nm">'+pname(nom)+'<div class="b">Pas chargé ce matin · '+pm.lab+' <button class="lk" data-rx="'+j+'">✕ Retirer</button></div></div>'+(pm.f>1?qin('x'+j,nom,1):stp('x'+j))+'</div>'; });
+  h+='</div><div style="margin:10px 12px"><button class="big grey" id="addx">➕ Autre produit (pas chargé) · منتج آخر</button></div><div id="pick"></div>';
+  $('app').innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rx]'),function(e){ e.onclick=function(){ var j=+e.getAttribute('data-rx');
+    var keep=RX.map(function(n,k){ return [n,Q['x'+k]]; }).filter(function(z,k){ return k!==j; });
+    RX=[]; Object.keys(Q).forEach(function(k){ if(/^x\d+$/.test(k)) delete Q[k]; }); keep.forEach(function(z,k){ RX.push(z[0]); Q['x'+k]=z[1]; }); retStep2(); }; });
+  $('addx').onclick=function(){
+    var used={}; RET.L.forEach(function(x){ used[x.produit]=1; }); RX.forEach(function(n){ used[n]=1; });
+    var l=C.filter(function(p){ return !used[p.nom]; });
+    $('pick').innerHTML='<div class="fam" style="background:#e2e8f0;color:#1e293b">Choisir le produit · اختر المنتج</div><div class="grp">'+
+      l.map(function(p,k){ return '<div class="pr" data-pk="'+k+'" style="cursor:pointer"><div class="nm">'+pname(p.nom)+'</div><b style="font-size:24px;color:#4338ca">＋</b></div>'; }).join('')+'</div>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pk]'),function(e){ e.onclick=function(){ RX.push(l[+e.getAttribute('data-pk')].nom); retStep2(); setTimeout(function(){ window.scrollTo(0,document.body.scrollHeight); },50); }; });
+    $('pick').scrollIntoView({behavior:'smooth'});
+  };
+  bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="nx">Vérifier · التالي →</button>');
+  ONCALC=rcalc; rcalc();
+  $('nx').onclick=function(){ if(rcalc()) return; retStep3(); };
+}
+function retStep3(){
+  ONCALC=null; var l=rlignes(), x=rextra(), T=0,R=0,P=0;
+  l.forEach(function(z){ T+=z.t; R+=z.rt; P+=z.pt; });
+  var h=retHead(3,retStep2)+'<div class="card"><table class="chk"><tr><td class="muted">Produit</td><td class="n muted">Chargé</td><td class="n muted">↩ Retour</td><td class="n muted">⚠ Périmé</td><td class="n muted">Vendu</td></tr>'+
+    l.map(function(z){ var n=nm(z.produit); return '<tr><td>'+esc(n.ar||n.fr)+'</td><td class="n">'+z.t+'</td><td class="n">'+(z.rt||'—')+'</td><td class="n">'+(z.pt||'—')+'</td><td class="n">'+(z.t-z.rt-z.pt)+'</td></tr>'; }).join('')+
+    x.map(function(z){ var n=nm(z.produit); return '<tr><td>'+esc(n.ar||n.fr)+' <span class="muted">(pas chargé)</span></td><td class="n">0</td><td class="n">—</td><td class="n">'+z.pu+'</td><td class="n">—</td></tr>'; }).join('')+
+    '<tr><td><b>Total</b></td><td class="n">'+T+'</td><td class="n">'+R+'</td><td class="n">'+(P+x.reduce(function(a,z){ return a+z.pu; },0))+'</td><td class="n">'+(T-R-P)+'</td></tr></table>'+
+    '<div style="margin-top:10px;font-size:16px">📦 Caisses rentrées : <b>'+(Q.rpc||0)+'</b> petites'+(Number(RET.gsOut)?' · <b>'+(Q.rgc||0)+'</b> grandes':'')+manq()+'</div></div>';
+  $('app').innerHTML=h;
+  bar('<div class="err" id="berr" style="display:none"></div><button class="big" id="sv">✔ Enregistrer le retour · حفظ</button>');
+  $('sv').onclick=saveRet;
+}
+function manq(){ var mp=(Number(RET.psOut)||0)-(Q.rpc||0), mg=(Number(RET.gsOut)||0)-(Q.rgc||0);
+  return (mp>0||mg>0)?' <span style="color:#dc2626;font-weight:700">· 📦 manquent '+(mp>0?mp+' p':'')+(mp>0&&mg>0?' + ':'')+(mg>0?mg+' g':'')+'</span>':''; }
 function rlignes(){
-  return RET.lignes.map(function(x,i){
+  return RET.L.map(function(x,i){
     var m=mode(x.produit), rc=Math.round(Q['rc'+i]||0), ru=Math.round((Q['r'+i]||0)*m.f), rt=rc*x.upc+ru, pt=Math.round((Q['p'+i]||0)*pmode(x.produit).f);
     return {produit:x.produit,rc:rc,ru:ru,pc:0,pu:pt,rt:rt,pt:pt,t:x.t,bad:rt+pt>x.t};
   });
 }
+function rextra(){ return RX.map(function(nom,j){ return {produit:nom,pu:Math.round((Q['x'+j]||0)*pmode(nom).f)}; }).filter(function(z){ return z.pu>0; }); }
 function rcalc(){
-  var l=rlignes(), T=0, R=0, P=0, bad=''; l.forEach(function(x,i){ T+=x.t; R+=x.rt; P+=x.pt; if(x.bad) bad=x.produit; var e=$('rl'+i); if(e) e.className='rl'+(x.bad?' bad':''); });
-  var mp=(Number(RET.psOut)||0)-(Q.rpc||0), mg=(Number(RET.gsOut)||0)-(Q.rgc||0);
-  $('sum').innerHTML='Vendu : <b>'+(T-R-P)+'</b> u <span class="muted">· retour '+R+' · périmé '+P+'</span>'+
-    ((mp>0||mg>0)?' <span style="color:#dc2626;font-weight:700">· 📦 manquent '+(mp>0?mp+' p':'')+(mp>0&&mg>0?' + ':'')+(mg>0?mg+' g':'')+'</span>':'');
+  var l=rlignes(), T=0, R=0, P=0, bad='';
+  l.forEach(function(x,i){ T+=x.t; R+=x.rt; P+=x.pt; if(x.bad) bad=x.produit; var e=$('rl'+i); if(e) e.className='pr'+(x.bad?' bad':(x.rt||x.pt?' has':'')); });
+  P+=rextra().reduce(function(a,z){ return a+z.pu; },0);
+  if($('sum')) $('sum').innerHTML='Vendu : <b>'+(T-R-l.reduce(function(a,x){ return a+x.pt; },0))+'</b> u <span class="muted">· retour '+R+' · périmé '+P+'</span>'+manq();
   err(bad?'⚠ Retour + périmé plus que le chargement : '+nm(bad).fr:'');
+  return !!bad;
 }
 function saveRet(){
   var l=rlignes(); for(var i=0;i<l.length;i++) if(l[i].bad) return err('⚠ Retour + périmé plus que le chargement : '+nm(l[i].produit).fr);
@@ -361,10 +416,10 @@ function saveRet(){
     var bon=null; r.forEach(function(x){ if(x.id===RET.id||(isTmp(RET.id)&&x.secteur===RET.secteur&&x.pending)) bon=bon||x; });
     doneScreen(['Retour · '+idTxt(bon?bon.id:RET.id), secName(RET.secteur), 'Vendu : '+(T-R-P)+' u'], bon, bon&&!bon.argent?bon:null, !HC.online()&&bon&&bon.pending);
   }).withFailureHandler(function(e){ BUSY=false; b.disabled=false; b.textContent='✔ Enregistrer le retour · حفظ'; err('Pas enregistré · لم يتم الحفظ'+(e&&e.message?' : '+e.message:'')); })
-  .saveRetour({id:RET.id,date:DATE,par:PAR,petites:Q.rpc||0,grandes:Number(RET.gsOut)?(Q.rgc||0):'',lignes:l.map(function(x){ return {produit:x.produit,rc:x.rc,ru:x.ru,pc:x.pc,pu:x.pu}; })});
+  .saveRetour({id:RET.id,date:DATE,par:PAR,petites:Q.rpc||0,grandes:Number(RET.gsOut)?(Q.rgc||0):'',
+    lignes:l.map(function(x){ return {produit:x.produit,rc:x.rc,ru:x.ru,pc:x.pc,pu:x.pu}; }),extra:rextra()});
 }
 
-// ---------- argent et dépenses du secteur ----------
 var DEPAR={gasoil:'مازوط',repas:'الأكل','péage':'الطريق',peage:'الطريق','réparation':'إصلاح',reparation:'إصلاح',autre:'أخرى'};
 function depAr(t){ return DEPAR[String(t).toLowerCase()]||''; }
 var ARG=null;
@@ -374,7 +429,7 @@ function openArg(b){
   Q.esp=a.especes||0; Q.ban=a.banque||0; TYPES.forEach(function(t,i){ Q['d'+i]=(a.dep||{})[t]||0; });
   head('💰 Argent · '+(SAR[b.secteur]||b.secteur),home);
   var h='<div class="card"><div style="font-size:20px;font-weight:800">'+esc(SAR[b.secteur]||b.secteur)+' <span class="muted">'+esc(SAR[b.secteur]?b.secteur:'')+' · '+frDate(DATE)+'</span></div>'+
-    '<div class="muted">'+(b.retour?'Vendu aujourd\'hui : <b>'+(b.t-b.rt-b.pt)+' u</b>':'Retour pas encore saisi')+'</div>'+
+    '<div class="muted">'+(b.retour?'Vendu aujourd\'hui : <b>'+sold(b)+' u</b>':'Retour pas encore saisi')+'</div>'+
     '<label style="margin-top:10px">Vendeur · البائع</label><input class="f" type="text" id="avend" autocomplete="off"></div>'+
     '<div class="fam" style="background:#dcfce7;color:#14532d">💵 Argent versé · المال المسلم</div><div class="grp">'+
     '<div class="af"><div class="l">نقدا<small>Espèces (DH)</small></div>'+tin('esp',1)+'</div>'+
@@ -436,9 +491,9 @@ function dh(v){ return fmt(v)+' DH'; }
 function kv(k,v){ return '<tr><td>'+k+'</td><td class="v">'+v+'</td></tr>'; }
 var BL='<span class="blank"></span>';
 function copy(b,ex){
-  var T=0,R=0,P=0;
+  var T=0,R=0,P=0,V=0;
   var rows=b.lignes.map(function(x){
-    T+=x.t; R+=x.rt; P+=x.pt;
+    T+=x.t; R+=x.rt; P+=x.pt; V+=Number(x.vendu)||0;
     return '<tr><td>'+esc(x.produit)+'</td>'+cell(x.c,1)+cell(x.u||'',1)+cell('<b>'+x.t+'</b>',1)+
       cell(x.rc||'',b.retour)+cell(x.ru||'',b.retour)+cell(x.pc||'',b.retour)+cell(x.pu||'',b.retour)+cell('<b>'+x.vendu+'</b>',b.retour)+'</tr>';
   }).join('');
@@ -463,7 +518,7 @@ function copy(b,ex){
     '<h3>Produits · المنتجات</h3>'+
     '<table class="t"><thead><tr><th rowspan="2" style="text-align:left">Produit</th><th colspan="3">Chargé le matin</th><th colspan="2">Retour</th><th colspan="2">Périmé · échange</th><th rowspan="2">Vendu</th></tr>'+
     '<tr><th>Caisses</th><th>Unités</th><th>Total</th><th>Caisses</th><th>Unités</th><th>Caisses</th><th>Unités</th></tr></thead><tbody>'+rows+
-    '<tr class="tot"><td>TOTAL</td><td></td><td></td>'+cell(T,1)+'<td></td>'+cell(R,b.retour)+'<td></td>'+cell(P,b.retour)+cell(T-R-P,b.retour)+'</tr></tbody></table>'+
+    '<tr class="tot"><td>TOTAL</td><td></td><td></td>'+cell(T,1)+'<td></td>'+cell(R,b.retour)+'<td></td>'+cell(P,b.retour)+cell(V,b.retour)+'</tr></tbody></table>'+
     '<div class="row">'+cas+arg+'</div>'+
     '<div class="sg"><div>Responsable du chargement</div><div>Vendeur (matin)</div><div>Retour et argent reçus par</div><div>Vendeur (soir)</div></div></div>';
 }

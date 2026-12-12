@@ -70,6 +70,7 @@
     modifierChargement: function (L, b) {
       var o = findB(L, b.id); if (!o) return;
       var old = {}; o.lignes.forEach(function (l) { old[l.produit] = l; });
+      var extra = o.lignes.filter(function (l) { return !(l.t > 0); });
       o.lignes = lignesDe(b).map(function (l) {
         var a = old[l.produit];
         if (o.retour && a && (a.rc !== '' || a.ru !== '' || a.rt || a.pt)) {
@@ -78,15 +79,20 @@
         }
         return l;
       });
+      extra.forEach(function (l) { if (!o.lignes.some(function (z) { return z.produit === l.produit; })) o.lignes.push(l); });
       o.secteur = b.secteur; o.vendeur = String(b.vendeur || '').trim(); o.pending = true; tot(o);
     },
     saveRetour: function (L, r) {
       var o = findB(L, r.id); if (!o) return;
-      var m = {}; (r.lignes || []).forEach(function (x) { m[x.produit] = x; });
+      var m = {}, cat = catalog(); (r.lignes || []).forEach(function (x) { m[x.produit] = x; });
+      // produits pas chargés le matin mais périmés échangés : lignes à 0 chargé
+      o.lignes = o.lignes.filter(function (l) { return l.t > 0; });
       o.lignes.forEach(function (l) {
         var e = m[l.produit] || {}, rc = Number(e.rc) || 0, ru = Number(e.ru) || 0, pc = Number(e.pc) || 0, pu = Number(e.pu) || 0;
         l.rc = rc; l.ru = ru; l.rt = rc * l.upc + ru; l.pc = pc; l.pu = pu; l.pt = pc * l.upc + pu; l.vendu = l.t - l.rt - l.pt;
       });
+      (r.extra || []).forEach(function (x) { var p = cat[x.produit], pu = Number(x.pu) || 0; if (!p || pu <= 0) return;
+        o.lignes.push({ produit: p.nom, origine: p.origine, upc: p.upc, c: 0, u: 0, t: 0, rc: 0, ru: 0, rt: 0, pc: 0, pu: pu, pt: pu, vendu: 0 }); });
       o.retour = true; o.retourPar = r.par || ''; o.pending = true;
       if (r.petites !== '' && r.petites != null) o.psIn = Number(r.petites) || 0;
       if (r.grandes !== '' && r.grandes != null) o.gsIn = Number(r.grandes) || 0;
