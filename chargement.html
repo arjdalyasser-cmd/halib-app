@@ -43,12 +43,13 @@
   .pr .nm .a{font-size:17px;font-weight:700;direction:rtl;text-align:left}
   .pr .nm .b{font-size:13px;color:#64748b}
   .pr .nm .lk{font-size:13px;color:#4338ca;background:none;border:0;padding:4px 0;font-weight:600}
-  .stp{display:flex;align-items:center;gap:4px}
-  .stp button{width:46px;height:46px;border-radius:50%;border:0;font-size:26px;font-weight:700;line-height:1}
-  .stp .m{background:#fff;border:2px solid #cbd5e1;color:#334155}
-  .stp .p{background:#4338ca;color:#fff}
-  .stp input{width:52px;height:46px;text-align:center;font-size:24px;font-weight:800;border:0;background:transparent;color:#0f172a}
-  .stp.sm button{width:36px;height:36px;font-size:20px}.stp.sm input{width:42px;font-size:19px;height:36px}
+  .qs{display:flex;gap:6px;align-items:flex-start;flex-shrink:0}
+  .qb{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .qb>span{font-size:11px;color:#475569;font-weight:700;white-space:nowrap}
+  .qb input{width:66px;height:46px;text-align:center;font-size:22px;font-weight:800;border:2px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;padding:0}
+  .qb input:focus{border-color:#4338ca;outline:0;background:#eef2ff}
+  .qb i{font-style:normal;font-size:12px;color:#15803d;font-weight:700;min-height:14px}
+  .sec{margin:18px 12px 0;font-size:18px;font-weight:800;color:#0f172a}
   .unit{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 12px 10px;border-bottom:1px solid #eef2f7;font-size:14px;color:#475569}
   .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:30;box-shadow:0 -2px 8px rgba(0,0,0,.06)}
   .bar .sum{font-size:16px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -132,10 +133,19 @@ function pmode(nom){ var m=mode(nom); return m.f===2 ? m : {f:1,u:'p',lab:'pièc
 function r2(n){ return Math.round(n*100)/100; }
 function inU(units,nom){ var m=mode(nom); return m.f===1 ? units+' u' : r2(units/m.f)+' '+m.u+' ('+units+' u)'; }
 function tin(k,dec){ var v=Q[k]; return '<input class="tin" data-k="'+k+'" inputmode="'+(dec?'decimal':'numeric')+'" placeholder="0" value="'+(v?v:'')+'">'; }
-// Quantité en kg ou litres : boutons − / + par pas (0,25 kg · 0,5 L) et équivalent en pièces
-function qin(k,nom,pm){ var m=pm?pmode(nom):mode(nom); if(m.f===1) return tin(k);
-  var v=Q[k]; return '<span class="stp sm"><button type="button" class="m" data-d="'+k+'" data-s="'+(1/m.f)+'">−</button><input class="tin" style="width:64px" data-k="'+k+'" data-f="'+m.f+'" inputmode="decimal" placeholder="0" value="'+(v?v:'')+'"><button type="button" class="p" data-i="'+k+'" data-s="'+(1/m.f)+'">+</button></span>'+
-    (m.u==='kg'?' <span class="muted" id="pc_'+k+'">'+(v?'= '+Math.round(v*m.f)+' p':'')+'</span>':''); }
+// Cases à remplir au clavier (pas de boutons − / +)
+function box(k,lab,dec,f,pc){ var v=Q[k]; return '<label class="qb"><span>'+lab+'</span><input class="tin" data-k="'+k+'"'+(f?' data-f="'+f+'"':'')+' inputmode="'+(dec?'decimal':'numeric')+'" placeholder="0" value="'+(v?v:'')+'">'+(pc?'<i id="pc_'+k+'">'+(v?'= '+Math.round(v*f)+' p':'')+'</i>':'')+'</label>'; }
+var ULAB={kg:'كغ · kg',L:'لتر · L',u:'وحدات · unités',p:'حبات · pièces'};
+function qin(k,nom,pm){ var m=pm?pmode(nom):mode(nom); return box(k,ULAB[m.u],m.f>1,m.f>1?m.f:0,m.u==='kg'); }
+function famOf(nom){ var f=''; C.forEach(function(p){ if(p.nom===nom) f=p.famille; }); return f||'Autres'; }
+function famList(){ var fs=[]; C.forEach(function(p){ if(fs.indexOf(p.famille)<0) fs.push(p.famille); }); return fs; }
+function famHead(fam){ var fs=famList(), i=fs.indexOf(fam); var c=COL[(i<0?fs.length:i)%COL.length];
+  return '<div class="fam" style="background:'+c[0]+';color:'+c[2]+';border-left:6px solid '+c[1]+'">'+esc(fam==='Albane'?'Albane (MedMilk) · ألبان':fam)+'</div><div class="grp" style="border-left:6px solid '+c[1]+'">'; }
+// lignes groupées par famille : rowFn(item, index) -> html
+function byFam(items,nomFn,rowFn){ var fs=famList(), ord=items.map(function(x,i){ return i; });
+  ord.sort(function(a,b){ var fa=fs.indexOf(famOf(nomFn(items[a]))), fb=fs.indexOf(famOf(nomFn(items[b]))); return (fa<0?99:fa)-(fb<0?99:fb) || a-b; });
+  var h='', cur=null; ord.forEach(function(i){ var f=famOf(nomFn(items[i])); if(f!==cur){ if(cur!==null) h+='</div>'; cur=f; h+=famHead(f); } h+=rowFn(items[i],i); });
+  return h+(cur!==null?'</div>':''); }
 function fmt(n){ return (Math.round((Number(n)||0)*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2}); }
 function sold(b){ return (b.lignes||[]).reduce(function(a,x){ return a+(x.t>0?(Number(x.vendu)||0):0); },0); }
 function isTmp(id){ return HC.isTmp(id); }
@@ -151,8 +161,7 @@ function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(180); }catch(e){} 
 function top0(){ try{ window.scrollTo(0,0); }catch(e){} }
 
 // ---------- boutons − / + ----------
-function stp(k,sm){ var v=Q[k]; return '<div class="stp'+(sm?' sm':'')+'"><button type="button" class="m" data-d="'+k+'" aria-label="moins">−</button>'+
-  '<input data-k="'+k+'" inputmode="numeric" placeholder="0" value="'+(v?v:'')+'"><button type="button" class="p" data-i="'+k+'" aria-label="plus">+</button></div>'; }
+function stp(k,lab){ return box(k,lab||'صناديق · caisses'); }
 document.addEventListener('click',function(e){
   var t=e.target.closest ? e.target.closest('[data-i],[data-d]') : null; if(!t) return;
   var k=t.getAttribute('data-i')||t.getAttribute('data-d'), v=Q[k]||0;
@@ -261,14 +270,13 @@ function lignes(){
 function tots(l){ var T=0,PC=0,GC=0; l.forEach(function(x){ T+=x.t; if(grande(x.produit)) GC+=x.n; else PC+=x.n; }); return {T:T,PC:PC,GC:GC}; }
 function stepProd(){
   head('☀️ '+(SAR[S.sec]||S.sec),stepSec); top0();
-  var h=prog(2), fam=null, fi=-1;
+  var h=prog(2), fam=null;
   C.forEach(function(p,i){
-    if(p.famille!==fam){ if(fam!==null) h+='</div>'; fam=p.famille; fi++; var c=COL[fi%COL.length];
-      h+='<div class="fam" style="background:'+c[0]+';color:'+c[2]+'">'+esc(fam==='Albane'?'Albane (MedMilk) · ألبان':fam)+'</div><div class="grp">'; }
+    if(p.famille!==fam){ if(fam!==null) h+='</div>'; fam=p.famille; h+=famHead(fam); }
     var n=nm(p.nom), md=mode(p.nom);
     h+='<div class="pr" id="r'+i+'"><div class="nm">'+(n.ar?'<div class="a">'+esc(n.ar)+'</div><div class="b">'+esc(n.fr)+'</div>':'<div class="a" style="direction:ltr">'+esc(n.fr)+'</div>')+
       '<div class="b">1 caisse = '+(md.f===1?p.upc:r2(p.upc/md.f)+' '+md.u+' ('+p.upc+' u)')+(grande(p.nom)?' · grande caisse':'')+'</div>'+
-      '<div class="ux">+ '+qin('u'+i,p.nom)+' '+md.lab+'</div></div>'+stp('c'+i)+'</div>';
+      '</div><div class="qs">'+stp('c'+i)+qin('u'+i,p.nom)+'</div></div>';
   });
   if(fam!==null) h+='</div>';
   $('app').innerHTML=h;
@@ -342,25 +350,25 @@ function pname(nom){ var n=nm(nom); return n.ar?'<div class="a">'+esc(n.ar)+'</d
 function retStep1(){
   var h=retHead(1,home)+
     '<div class="fam" style="background:#e0e7ff;color:#312e81">📦 Caisses vides rentrées · الصناديق الفارغة</div><div class="grp">'+
-    '<div class="pr"><div class="nm"><div class="a">صناديق صغيرة</div><div class="b">Petites caisses · sorties le matin : <b>'+RET.psOut+'</b></div></div>'+stp('rpc')+'</div>'+
-    (Number(RET.gsOut)?'<div class="pr"><div class="nm"><div class="a">صناديق كبيرة</div><div class="b">Grandes caisses (beurre) · sorties : <b>'+RET.gsOut+'</b></div></div>'+stp('rgc')+'</div>':'')+
-    '</div><div class="fam" style="background:#dbeafe;color:#1e3a8a">↩ Invendus rentrés · السلعة الراجعة</div><div class="grp">';
-  RET.L.forEach(function(x,i){ var md=mode(x.produit);
-    h+='<div class="pr" id="rl'+i+'"><div class="nm">'+pname(x.produit)+'<div class="b">Chargé le matin : <b>'+inU(x.t,x.produit)+'</b></div>'+
-      '<div class="ux">+ '+qin('r'+i,x.produit)+' '+md.lab+'</div></div>'+stp('rc'+i)+'</div>';
-  });
-  $('app').innerHTML=h+'</div>';
+    '<div class="pr"><div class="nm"><div class="a">صناديق صغيرة</div><div class="b">Petites caisses · sorties le matin : <b>'+RET.psOut+'</b></div></div>'+stp('rpc','عدد · nombre')+'</div>'+
+    (Number(RET.gsOut)?'<div class="pr"><div class="nm"><div class="a">صناديق كبيرة</div><div class="b">Grandes caisses (beurre) · sorties : <b>'+RET.gsOut+'</b></div></div>'+stp('rgc','عدد · nombre')+'</div>':'')+
+    '</div><div class="sec">↩ Invendus rentrés · السلعة الراجعة</div>'+
+    byFam(RET.L,function(x){ return x.produit; },function(x,i){
+      return '<div class="pr" id="rl'+i+'"><div class="nm">'+pname(x.produit)+'<div class="b">Chargé le matin : <b>'+inU(x.t,x.produit)+'</b></div></div>'+
+        '<div class="qs">'+stp('rc'+i)+qin('r'+i,x.produit)+'</div></div>'; });
+  $('app').innerHTML=h;
   bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="nx">Périmés · التالي →</button>');
   ONCALC=rcalc; rcalc();
   $('nx').onclick=function(){ if(rcalc()) return; retStep2(); };
 }
 function retStep2(){
-  var h=retHead(2,retStep1)+'<div class="fam" style="background:#fef3c7;color:#78350f">⚠ Périmés échangés chez les clients · الفاسد</div><div class="grp">';
-  RET.L.forEach(function(x,i){ var pm=pmode(x.produit);
-    h+='<div class="pr" id="rl'+i+'"><div class="nm">'+pname(x.produit)+'<div class="b">'+pm.lab+'</div></div>'+(pm.f>1?qin('p'+i,x.produit,1):stp('p'+i))+'</div>'; });
-  RX.forEach(function(nom,j){ var pm=pmode(nom);
-    h+='<div class="pr has"><div class="nm">'+pname(nom)+'<div class="b">Pas chargé ce matin · '+pm.lab+' <button class="lk" data-rx="'+j+'">✕ Retirer</button></div></div>'+(pm.f>1?qin('x'+j,nom,1):stp('x'+j))+'</div>'; });
-  h+='</div><div style="margin:10px 12px"><button class="big grey" id="addx">➕ Autre produit (pas chargé) · منتج آخر</button></div><div id="pick"></div>';
+  var h=retHead(2,retStep1)+'<div class="sec">⚠ Périmés échangés chez les clients · الفاسد</div>'+
+    byFam(RET.L,function(x){ return x.produit; },function(x,i){
+      return '<div class="pr" id="rl'+i+'"><div class="nm">'+pname(x.produit)+'</div><div class="qs">'+qin('p'+i,x.produit,1)+'</div></div>'; });
+  if(RX.length) h+='<div class="sec">➕ Pas chargés ce matin · غير مشحونة</div>'+
+    byFam(RX,function(n){ return n; },function(nom,j){
+      return '<div class="pr has"><div class="nm">'+pname(nom)+'<div class="b"><button class="lk" data-rx="'+j+'">✕ Retirer</button></div></div><div class="qs">'+qin('x'+j,nom,1)+'</div></div>'; });
+  h+='<div style="margin:10px 12px"><button class="big grey" id="addx">➕ Autre produit (pas chargé) · منتج آخر</button></div><div id="pick"></div>';
   $('app').innerHTML=h;
   Array.prototype.forEach.call(document.querySelectorAll('[data-rx]'),function(e){ e.onclick=function(){ var j=+e.getAttribute('data-rx');
     var keep=RX.map(function(n,k){ return [n,Q['x'+k]]; }).filter(function(z,k){ return k!==j; });
@@ -368,8 +376,8 @@ function retStep2(){
   $('addx').onclick=function(){
     var used={}; RET.L.forEach(function(x){ used[x.produit]=1; }); RX.forEach(function(n){ used[n]=1; });
     var l=C.filter(function(p){ return !used[p.nom]; });
-    $('pick').innerHTML='<div class="fam" style="background:#e2e8f0;color:#1e293b">Choisir le produit · اختر المنتج</div><div class="grp">'+
-      l.map(function(p,k){ return '<div class="pr" data-pk="'+k+'" style="cursor:pointer"><div class="nm">'+pname(p.nom)+'</div><b style="font-size:24px;color:#4338ca">＋</b></div>'; }).join('')+'</div>';
+    $('pick').innerHTML='<div class="sec">Choisir le produit · اختر المنتج</div>'+
+      byFam(l,function(p){ return p.nom; },function(p,k){ return '<div class="pr" data-pk="'+k+'" style="cursor:pointer"><div class="nm">'+pname(p.nom)+'</div><b style="font-size:24px;color:#4338ca">＋</b></div>'; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-pk]'),function(e){ e.onclick=function(){ RX.push(l[+e.getAttribute('data-pk')].nom); retStep2(); setTimeout(function(){ window.scrollTo(0,document.body.scrollHeight); },50); }; });
     $('pick').scrollIntoView({behavior:'smooth'});
   };
