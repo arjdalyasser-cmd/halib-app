@@ -106,15 +106,16 @@
     $('titre').textContent = (P === 'jour' ? '' : P === 'semaine' ? 'Semaine ' : 'Mois ') + r.titre;
     var v = r.ventes, s = r.solde, h = '';
     h += '<div class="card solde ' + (s.solde >= 0 ? 'pos' : 'neg') + '"><h2>Solde estimé</h2><div class="big">' + dh(s.solde) + '</div>' +
-      '<div class="muted" style="text-align:left;margin:4px 0 0">Argent versé ' + dh(s.entrees) + ' − dépenses ' + dh(s.sorties) + '</div></div>';
+      '<div class="muted" style="text-align:left;margin:4px 0 0">Argent versé ' + dh(s.entrees) + ' − à payer ' + dh(s.sorties) + '</div></div>';
     h += '<div class="tiles">' +
       '<div class="tile"><div class="l">💰 Versé</div><div class="v">' + dh(v.verse) + '</div></div>' +
       '<div class="tile"><div class="l">🚚 Unités vendues</div><div class="v">' + fmt(v.vendu) + '</div></div>' +
       '<div class="tile"><div class="l">🥛 Lait accepté</div><div class="v">' + fmt(r.lait.litres) + ' L</div></div>' +
       '<div class="tile"><div class="l">🏭 Fabriqué</div><div class="v">' + fmt(r.production.unites) + ' u</div></div></div>';
     h += '<div class="card"><h2>💰 Argent</h2>' + rows([
-      ['Versé par les secteurs', dh(v.verse)], ['dont espèces', dh(v.especes), 'sub'], ['dont banque', dh(v.banque), 'sub'],
-      ['Dépenses des camions', dh(v.depenses)]].concat(v.typesDep.map(function (t) { return [t.type, dh(t.montant), 'sub']; })).concat([
+      ['Ventes des secteurs (versé + dépenses)', dh(v.ventesTot != null ? v.ventesTot : v.verse + v.depenses)],
+      ['Versé à l\'usine', dh(v.verse)], ['dont espèces', dh(v.especes), 'sub'], ['dont banque', dh(v.banque), 'sub'],
+      ['Dépenses des camions (déjà payées sur les ventes)', dh(v.depenses)]].concat(v.typesDep.map(function (t) { return [t.type, dh(t.montant), 'sub']; })).concat([
       ['Commissions vendeurs', dh(v.commission)], ['Lait reçu à payer', dh(r.lait.montant)],
       ['Factures d\'achat TTC', dh(r.achats.ttc)], ['dont pas encore payé', dh(r.achats.nonPaye), 'sub'],
       ['Achats Albane', dh(r.albane.achat)], ['Charges de l\'entreprise', dh(r.charges.total)]]).concat(r.charges.categories.map(function (c) { return [c.cat, dh(c.montant), 'sub']; })).concat([
