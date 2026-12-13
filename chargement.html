@@ -325,9 +325,11 @@ function stepSec(){
 }
 
 // ---------- étape 2 : produits ----------
+// Madariss (écoles) : produits Raouaa seulement
+function prodOk(p){ return S.sec!=='Madariss' || p.origine==='Raouaa'; }
 function lignes(){
   var out=[];
-  C.forEach(function(p,i){ var m=mode(p.nom), c=Q['c'+i]||0, x=Q['u'+i]||0, u=Math.round(x*m.f); if(c+u>0) out.push({i:i,produit:p.nom,caisses:c,unites:u,saisi:x,mu:m.u,t:c*p.upc+u,n:nbC(c*p.upc+u,p.upc,c)}); });
+  C.forEach(function(p,i){ if(!prodOk(p)) return; var m=mode(p.nom), c=Q['c'+i]||0, x=Q['u'+i]||0, u=Math.round(x*m.f); if(c+u>0) out.push({i:i,produit:p.nom,caisses:c,unites:u,saisi:x,mu:m.u,t:c*p.upc+u,n:nbC(c*p.upc+u,p.upc,c)}); });
   return out;
 }
 function tots(l){ var T=0,PC=0,GC=0; l.forEach(function(x){ T+=x.t; if(grande(x.produit)) GC+=x.n; else PC+=x.n; }); return {T:T,PC:PC,GC:GC}; }
@@ -335,6 +337,7 @@ function stepProd(){
   head('☀️ '+(SAR[S.sec]||S.sec),stepSec); top0();
   var h=prog(2), fam=null;
   C.forEach(function(p,i){
+    if(!prodOk(p)) return;
     if(p.famille!==fam){ if(fam!==null) h+='</div>'; fam=p.famille; h+=famHead(fam); }
     var n=nm(p.nom), md=mode(p.nom);
     h+='<div class="pr" id="r'+i+'"><div class="nm">'+(n.ar?'<div class="a">'+esc(n.ar)+'</div><div class="b">'+esc(n.fr)+'</div>':'<div class="a" style="direction:ltr">'+esc(n.fr)+'</div>')+
