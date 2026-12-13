@@ -121,6 +121,10 @@ function grande(n){ return /beurre|زبدة/i.test(String(n)); }
 function nbC(t,upc,c){ return upc>0 ? Math.ceil(t/upc) : Math.ceil(c||0); }
 function secName(s){ return SAR[s] ? s+' · '+SAR[s] : s; }
 function $(id){ return document.getElementById(id); }
+// Secteurs chargés le soir pour le lendemain : après CUT heures, le bon est daté du jour suivant
+var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour'], CUT=18;
+function nextDay(s){ var p=String(s).split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]+1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function bonDate(){ return (!S.edit && NUIT.indexOf(S.sec)>=0 && DATE===today() && new Date().getHours()>=CUT) ? nextDay(DATE) : DATE; }
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function num(v){ var t=String(v==null?'':v).replace(/[\u0660-\u0669]/g,function(c){ return c.charCodeAt(0)-0x660; }).replace(/[\u06F0-\u06F9]/g,function(c){ return c.charCodeAt(0)-0x6F0; }).replace(/[,\u066B\u060C]/g,'.').replace(/[\s\u066C]/g,''); return parseFloat(t); }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
@@ -300,10 +304,11 @@ function stepCheck(){
   ONCALC=null; head('☀️ '+(SAR[S.sec]||S.sec),stepProd); top0();
   var l=lignes(), t=tots(l);
   $('app').innerHTML=prog(3)+'<div class="card"><div style="font-size:22px;font-weight:800">'+esc(SAR[S.sec]||S.sec)+' <span class="muted">'+esc(SAR[S.sec]?S.sec:'')+'</span></div>'+
-    '<div class="muted" style="margin-top:4px">👤 '+esc(S.vend||'—')+' · '+frDate(DATE)+' · chargé par '+esc(PAR)+'</div>'+
+    '<div class="muted" style="margin-top:4px">👤 '+esc(S.vend||'—')+' · '+frDate(bonDate())+' · chargé par '+esc(PAR)+'</div>'+
     '<table class="chk">'+l.map(function(x){ var n=nm(x.produit);
       return '<tr><td>'+esc(n.ar||n.fr)+(n.ar?'<div class="muted">'+esc(n.fr)+'</div>':'')+'</td><td class="n">'+x.caisses+' c'+(x.saisi?' + '+x.saisi+' '+x.mu:'')+'<div class="muted" style="font-weight:600">= '+x.t+' u</div></td></tr>'; }).join('')+
     '</table><div style="margin-top:12px;font-size:18px">📦 <b>'+t.PC+'</b> petites caisses'+(t.GC?' + <b>'+t.GC+'</b> grandes':'')+'</div>'+
+    (bonDate()!==DATE?'<div class="warn">📅 Chargement du soir : bon daté du '+frDate(bonDate())+' · للغد</div>':'')+
     (S.edit?'<div class="warn">✏️ Modification du bon '+esc(idTxt(S.edit))+(S.retour?' — le retour déjà saisi est gardé':'')+'</div>':'')+'</div>'+
     '<div style="margin:0 12px"><button class="big grey" id="ed">✏️ Modifier · تعديل</button></div>';
   $('ed').onclick=stepProd;
@@ -313,15 +318,15 @@ function stepCheck(){
 function save(){
   if(BUSY) return; BUSY=true;
   var b=$('sv'); b.disabled=true; b.textContent='Envoi… · جار الحفظ'; err('');
-  var l=lignes();
+  var l=lignes(), bd=bonDate();
   store('ch_'+S.sec, JSON.stringify({vendeur:S.vend}));
   google.script.run.withSuccessHandler(function(r){
-    BUSY=false; BONS=r.bons; Q={}; buzz();
+    BUSY=false; BONS=r.bons; Q={}; buzz(); if(bd!==DATE) DATE=bd;
     var bon=null; BONS.forEach(function(x){ if(x.id===r.id) bon=x; });
     doneScreen([isTmp(r.id)?(HC.online()?'Bon N° ⏳':'Bon gardé sur le téléphone'):(S.edit?'Bon modifié · ':'Bon N° ')+r.id, secName(S.sec), '📦 '+tots(l).PC+' petites caisses'+(tots(l).GC?' + '+tots(l).GC+' grandes':'')], bon, null, !HC.online()&&(isTmp(r.id)||(bon&&bon.pending)));
     if(isTmp(r.id)) DONE={tmp:r.id,edit:S.edit};
   }).withFailureHandler(function(e){ BUSY=false; b.disabled=false; b.textContent='✔ Enregistrer · حفظ'; err('Pas enregistré · لم يتم الحفظ'+(e&&e.message?' : '+e.message:'')); })
-  [S.edit?'modifierChargement':'saveChargement']({id:S.edit,date:DATE,secteur:S.sec,vendeur:S.vend,par:PAR,lignes:l.map(function(x){ return {produit:x.produit,caisses:x.caisses,unites:x.unites}; })});
+  [S.edit?'modifierChargement':'saveChargement']({id:S.edit,date:bd,secteur:S.sec,vendeur:S.vend,par:PAR,lignes:l.map(function(x){ return {produit:x.produit,caisses:x.caisses,unites:x.unites}; })});
 }
 function doneScreen(L,bon,next,later){
   ONCALC=null; head('🚚 Chargement · الشحن',null); top0();
