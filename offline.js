@@ -135,6 +135,8 @@
         if (!d.ok) { var o = batch.filter(function (b) { return b.op === d.op; })[0] || {}; errs.push({ fn: o.fn, sec: (o.arg || {}).secteur || '', date: o.date, error: d.error }); }
       });
       jset('hc_err', errs.slice(-10));
+      // Stock Frigo : sa sortie du jour se recalcule depuis les chargements dès qu'on ouvre son lien
+      if (batch.some(function (o) { return done[o.op] && /Chargement$/.test(o.fn); })) pingFrigo();
       var nq = queue().filter(function (o) { return !done[o.op]; });
       nq.forEach(function (o) { if (o.arg && o.arg.id && map[o.arg.id]) o.arg.id = map[o.arg.id]; });
       jset('hc_q', nq);
@@ -149,6 +151,8 @@
     });
     return syncing;
   }
+  var SF = 'https://script.google.com/macros/s/AKfycbypQ9gGl4L-85SHT8zq1d3mhJNJ8Dj5ZlD9gxzBP032SfSkXIdBZkeKjaKcxLqzThNt/exec?p=maj';
+  function pingFrigo() { try { fetch(SF, { mode: 'no-cors', cache: 'no-store' }).catch(function () {}); } catch (e) {} }
   function trySync(ms) {
     return new Promise(function (res) {
       var t = setTimeout(res, ms || 8000);
