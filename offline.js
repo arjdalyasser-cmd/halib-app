@@ -108,7 +108,16 @@
     },
     deleteChargement: function (L, d) {
       var id = real(d.id); for (var i = L.length - 1; i >= 0; i--) if (L[i].id === id) L.splice(i, 1);
-    }
+    },
+    // Madariss : commande d'une école (produits Raouaa)
+    saveEcole: function (L, a) {
+      var cat = catalog(), o = { type: 'ecole', id: a.id, ecole: String(a.ecole || '').trim(), note: a.note || '', par: a.par || '', lignes: [], t: 0, pending: true };
+      (a.lignes || []).forEach(function (x) { var p = cat[x.produit]; if (!p || p.origine !== 'Raouaa') return;
+        var c = Number(x.caisses) || 0, u = Number(x.unites) || 0, t = c * p.upc + u; if (t > 0) { o.lignes.push({ produit: p.nom, upc: p.upc, c: c, u: u, t: t }); o.t += t; } });
+      for (var i = L.length - 1; i >= 0; i--) if (L[i].id === a.id) { L.splice(i, 1, o); return; }
+      L.push(o);
+    },
+    deleteEcole: function (L, d) { for (var i = L.length - 1; i >= 0; i--) if (L[i].id === d.id) L.splice(i, 1); }
   };
   function view(date) {
     var L = clone(jget('hc_srv_' + date, []));
@@ -211,7 +220,7 @@
       prune();
       var cached = jget('hc_init', null);
       var net = call('init', { date: date }, cached ? 20000 : 40000).then(function (r) {
-        jset('hc_init', { produits: r.produits, secteurs: r.secteurs, secteursAr: r.secteursAr, vendeurs: r.vendeurs, types: r.types });
+        jset('hc_init', { produits: r.produits, secteurs: r.secteurs, secteursAr: r.secteursAr, vendeurs: r.vendeurs, types: r.types, ecoles: r.ecoles || [] });
         jset('hc_srv_' + date, r.bons);
         status(); sync().catch(function () {});
         var o = clone(r); o.bons = view(date); return o;
@@ -255,6 +264,20 @@
     },
     deleteChargement: function (id, date) {
       push({ op: uid(), fn: 'deleteChargement', arg: { id: id, date: date }, date: date });
+      bg(); return view(date);
+    },
+    saveEcole: function (a) {
+      check(String(a.ecole || '').trim(), 'École manquante · اسم المدرسة');
+      var cat = catalog(), n = 0;
+      (a.lignes || []).forEach(function (x) { var p = cat[x.produit]; if (p && (Number(x.caisses) || 0) * p.upc + (Number(x.unites) || 0) > 0) n++; });
+      check(n, 'Aucune quantité · اكتب الكمية');
+      a = clone(a); if (!/^EC-[0-9a-f]{8}$/.test(String(a.id || ''))) a.id = 'EC-' + uid().replace(/[^0-9a-f]/g, '').slice(0, 8);
+      var ini = jget('hc_init', {}); if (ini && ini.ecoles && ini.ecoles.indexOf(a.ecole.trim()) < 0) { ini.ecoles.push(a.ecole.trim()); ini.ecoles.sort(); jset('hc_init', ini); }
+      push({ op: uid(), fn: 'saveEcole', arg: a, date: a.date });
+      bg(); return view(a.date);
+    },
+    deleteEcole: function (id, date) {
+      push({ op: uid(), fn: 'deleteEcole', arg: { id: id, date: date }, date: date });
       bg(); return view(date);
     }
   };

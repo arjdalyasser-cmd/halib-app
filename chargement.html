@@ -186,12 +186,12 @@ function prog(n,lab){ return '<div class="prog">'+[1,2,3].map(function(i){ retur
 // ---------- accueil ----------
 function init(d){
   C=d.produits; SEC=d.secteurs; SAR=d.secteursAr||{}; VEND=d.vendeurs||{}; TYPES=d.types||[];
-  DATE=today(); PAR=load('par'); BONS=d.bons||[]; home();
+  DATE=today(); PAR=load('par'); BONS=d.bons||[]; ECOLES=d.ecoles||[]; home();
 }
 // Liste mise à jour quand le téléphone a reçu les données du serveur
 window.onBonsUpdate=function(date,list){
   if(date!==DATE) return;
-  BONS=list; if($('list') && !BUSY) render(list);
+  BONS=list; if($('list') && !BUSY) render(list); if($('eclist') && !BUSY) ecHome();
   if(DONE && $('d0')){ var rid=HC.real(DONE.tmp); if(!isTmp(rid)){ $('d0').textContent='Bon N° '+rid; DONE=null; } }
 };
 var DONE=null;
@@ -199,12 +199,14 @@ function home(){
   DONE=null; ONCALC=null; RET=null; head('🚚 Chargement · الشحن',null); top0();
   $('app').innerHTML='<div class="card"><div class="two"><div><label>Date · التاريخ</label><input class="f" type="date" id="date"></div>'+
     '<div><label>Votre nom · الاسم</label><input class="f" type="text" id="par" autocomplete="off"></div></div></div>'+
-    '<div style="margin:10px 12px"><button class="big" id="new">☀️ Nouveau chargement · شحن جديد</button></div>'+
+    '<div style="margin:10px 12px"><button class="big" id="new">☀️ Nouveau chargement · شحن جديد</button>'+
+    '<button class="big grey" id="ecb" style="margin-top:8px">🏫 Madariss · المدارس <span id="ecc" class="muted"></span></button></div>'+
     '<div class="stepl" style="padding-top:8px">Bons du jour · وصولات اليوم</div><div id="list"></div>';
   $('date').value=DATE; $('par').value=PAR;
   $('date').onchange=function(){ DATE=$('date').value; reload(); };
   $('par').oninput=function(){ PAR=$('par').value.trim(); store('par',PAR); };
   $('new').onclick=function(){ if(!needName()) return; Q={}; S={sec:'',vend:'',edit:null}; stepSec(); };
+  $('ecb').onclick=ecHome;
   bar(null); render(BONS);
 }
 function needName(){
@@ -217,6 +219,8 @@ function reload(){ var l=$('list'); if(l) l.innerHTML='<div class="card">…</di
 function manqN(b){ if(b.psIn===''||b.psIn==null) return null; var mp=(Number(b.psOut)||0)-(Number(b.psIn)||0), mg=(b.gsIn===''||b.gsIn==null)?0:(Number(b.gsOut)||0)-(Number(b.gsIn)||0); return {p:Math.max(0,mp),g:Math.max(0,mg)}; }
 function render(l){
   var box=$('list'); if(!box) return; box.innerHTML='';
+  var ne=l.filter(function(b){ return b.type==='ecole'; }).length; if($('ecc')) $('ecc').textContent=ne?'· '+ne+' commande(s)':'';
+  l=l.filter(function(b){ return b.type!=='ecole'; });
   l.forEach(function(b){
     var m=manqN(b), st=!b.retour?'wait':(m&&(m.p||m.g)?'bad':(!b.argent?'money':'ok'));
     var lab=!b.retour?'🌙 Retour à saisir · في انتظار الرجوع':(st==='bad'?'⚠ Caisses manquantes : '+(m.p?m.p+' petites':'')+(m.p&&m.g?' + ':'')+(m.g?m.g+' grandes':''):(st==='money'?'💰 Argent à saisir · في انتظار المال':'✔ Tout est saisi · تم'));
@@ -239,6 +243,65 @@ function render(l){
     box.appendChild(d);
   });
   if(!l.length) box.innerHTML='<div class="card muted">Aucun bon pour cette date · لا يوجد</div>';
+}
+
+// ---------- Madariss (écoles) : commandes, produits Raouaa seulement ----------
+var ECOLES=[], EC=null;
+function ecoles(){ return (BONS||[]).filter(function(b){ return b.type==='ecole'; }); }
+function ecHome(){
+  EC=null; ONCALC=null; head('🏫 Madariss · المدارس',home); top0();
+  var l=ecoles();
+  $('app').innerHTML='<div class="card"><b>Commandes des écoles · طلبيات المدارس</b><div class="muted">Livraison du '+frDate(DATE)+' · produits Raouaa</div></div>'+
+    '<div style="margin:10px 12px"><button class="big blue" id="ecnew">➕ Nouvelle commande · طلب جديد</button></div><div id="eclist"></div>';
+  $('ecnew').onclick=function(){ if(!needName()) return; ecForm(null); };
+  var box=$('eclist');
+  if(!l.length) box.innerHTML='<div class="card muted">Aucune commande pour cette date · لا توجد طلبيات</div>';
+  l.forEach(function(b){
+    var d=document.createElement('div'); d.className='bon ok';
+    d.innerHTML='<div class="h"></div><div class="s a"></div><div class="s b"></div>'+(b.pending?'<div class="pend">⏳ Pas encore envoyé · لم يُرسل بعد</div>':'')+
+      '<div class="acts sm"><button class="md">✏️ Modifier</button><button class="dl" aria-label="Supprimer">🗑️</button></div>';
+    d.querySelector('.h').textContent='🏫 '+b.ecole;
+    d.querySelector('.a').textContent=b.lignes.map(function(x){ var n=nm(x.produit); return (n.fr||n.ar)+' : '+x.t; }).join(' · ');
+    d.querySelector('.b').textContent='Total '+b.t+' u'+(b.note?' · '+b.note:'')+(b.par?' · saisi par '+b.par:'');
+    d.querySelector('.md').onclick=function(){ if(!needName()) return; ecForm(b); };
+    d.querySelector('.dl').onclick=function(){ if(confirm('Supprimer la commande de '+b.ecole+' ? · حذف؟')) google.script.run.withSuccessHandler(function(r){ BONS=r; ecHome(); }).deleteEcole(b.id,DATE); };
+    box.appendChild(d);
+  });
+  bar(null);
+}
+function ecProds(){ var o=[]; C.forEach(function(p,i){ if(p.origine==='Raouaa') o.push(i); }); return o; }
+function ecForm(b){
+  Q={}; EC={id:b?b.id:'', ecole:b?b.ecole:'', note:b?b.note:''};
+  if(b) b.lignes.forEach(function(x){ C.forEach(function(p,i){ if(p.nom===x.produit){ Q['c'+i]=x.c||0; Q['u'+i]=r2((x.u||0)/mode(p.nom).f); } }); });
+  head(b?'✏️ Commande · '+b.ecole:'🏫 Nouvelle commande',ecHome); top0();
+  var h='<div class="card"><label>École · المدرسة</label><input class="f" id="ecn" list="ecl" autocomplete="off" placeholder="Nom de l\'école · اسم المدرسة">'+
+    '<datalist id="ecl">'+ECOLES.map(function(e){ return '<option value="'+esc(e)+'">'; }).join('')+'</datalist>'+
+    '<label style="margin-top:8px">Note · ملاحظة</label><input class="f" id="ecnote" autocomplete="off"></div>'+
+    '<div class="sec">Produits Raouaa · المنتجات</div>';
+  var fam=null;
+  ecProds().forEach(function(i){ var p=C[i];
+    if(p.famille!==fam){ if(fam!==null) h+='</div>'; fam=p.famille; h+=famHead(fam); }
+    var md=mode(p.nom);
+    h+='<div class="pr" id="r'+i+'"><div class="nm">'+pname(p.nom)+'<div class="b">1 caisse = '+(md.f===1?p.upc:r2(p.upc/md.f)+' '+md.u+' ('+p.upc+' u)')+'</div></div>'+
+      '<div class="qs">'+stp('c'+i)+qin('u'+i,p.nom)+'</div></div>'; });
+  if(fam!==null) h+='</div>';
+  $('app').innerHTML=h;
+  $('ecn').value=EC.ecole; $('ecnote').value=EC.note;
+  bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="sv">✔ Enregistrer · حفظ</button>');
+  ONCALC=eccalc; eccalc();
+  $('sv').onclick=ecSave;
+}
+function eclignes(){ var out=[]; ecProds().forEach(function(i){ var p=C[i], c=Q['c'+i]||0, u=Math.round((Q['u'+i]||0)*mode(p.nom).f); if(c*p.upc+u>0) out.push({produit:p.nom,caisses:c,unites:u,t:c*p.upc+u}); }); return out; }
+function eccalc(){ var l=eclignes(), T=0; l.forEach(function(x){ T+=x.t; });
+  ecProds().forEach(function(i){ var r=$('r'+i); if(r) r.className='pr'+((Q['c'+i]||0)+(Q['u'+i]||0)>0?' has':''); });
+  $('sum').innerHTML='🏫 <b>'+l.length+'</b> produit(s) · <b>'+T+'</b> u'; if(l.length) err(''); }
+function ecSave(){
+  var e=$('ecn').value.trim(); if(!e){ $('ecn').style.borderColor='#dc2626'; $('ecn').focus(); return err('Écrire le nom de l\'école · اكتب اسم المدرسة'); }
+  var l=eclignes(); if(!l.length) return err('Mettre au moins une quantité · اكتب الكمية');
+  if(BUSY) return; BUSY=true;
+  google.script.run.withSuccessHandler(function(r){ BUSY=false; BONS=r; buzz(); if(ECOLES.indexOf(e)<0){ ECOLES.push(e); ECOLES.sort(); } ecHome(); })
+    .withFailureHandler(function(x){ BUSY=false; err(x.message); })
+    .saveEcole({id:EC.id,date:DATE,ecole:e,note:$('ecnote').value.trim(),par:PAR,lignes:l.map(function(x){ return {produit:x.produit,caisses:x.caisses,unites:x.unites}; })});
 }
 
 // ---------- étape 1 : secteur ----------
