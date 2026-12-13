@@ -218,7 +218,7 @@ function manqN(b){ if(b.psIn===''||b.psIn==null) return null; var mp=(Number(b.p
 function render(l){
   var box=$('list'); if(!box) return; box.innerHTML='';
   l.forEach(function(b){
-    var m=manqN(b), st=!b.retour?'wait':(m&&(m.p||m.g)?'bad':(!b.argent?'money':'ok'));
+    var ecole=b.secteur==='Madariss', m=manqN(b), st=(!b.retour&&!ecole)?'wait':(m&&(m.p||m.g)?'bad':(!b.argent?'money':'ok'));
     var lab=!b.retour?'🌙 Retour à saisir · في انتظار الرجوع':(st==='bad'?'⚠ Caisses manquantes : '+(m.p?m.p+' petites':'')+(m.p&&m.g?' + ':'')+(m.g?m.g+' grandes':''):(st==='money'?'💰 Argent à saisir · في انتظار المال':'✔ Tout est saisi · تم'));
     var d=document.createElement('div'); d.className='bon '+st;
     d.innerHTML='<div class="h"></div><div class="s a"></div><div class="s b"></div><div class="s c"></div><span class="tag '+st+'"></span>'+
@@ -235,6 +235,7 @@ function render(l){
     d.querySelector('.md').onclick=function(){ if(!needName()) return; editBon(b); };
     d.querySelector('.pp').onclick=function(){ printBon(b); };
     d.querySelector('.rt').onclick=function(){ if(!needName()) return; openRet(b); };
+    if(ecole) d.querySelector('.rt').style.display='none'; // Madariss : pas de retour ni de périmés
     d.querySelector('.dl').onclick=function(){ if(confirm('Supprimer le bon '+idTxt(b.id)+' ? · حذف؟')) google.script.run.withSuccessHandler(function(r){ BONS=r; render(r); }).deleteChargement(b.id,DATE); };
     box.appendChild(d);
   });

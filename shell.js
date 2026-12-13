@@ -132,7 +132,7 @@
       Object.keys(f.dep || {}).forEach(function (k) { var m = num(f.dep[k]); if (m > 0) { dep[k] = r2(m); t += m; } });
       L = L.filter(function (x) { return x.secteur !== f.secteur; });
       var v = r2(e + b);
-      L.push({ secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: r2(e), banque: r2(b), ventes: v, dep: dep, depTot: r2(t), note: String(f.note || ''), par: String(f.par || ''), commission: (v > 4000 && ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin'].indexOf(String(f.secteur)) < 0) ? r2(v * 0.015) : 0 });
+      L.push({ secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: r2(e), banque: r2(b), ventes: v, dep: dep, depTot: r2(t), note: String(f.note || ''), par: String(f.par || ''), commission: (v > 4000 && ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin', 'Madariss'].indexOf(String(f.secteur)) < 0) ? r2(v * 0.015) : 0 });
       return L.sort(function (x, y) { return x.secteur < y.secteur ? -1 : 1; });
     },
     deleteSecteurJour: function (L, a) { return L.filter(function (x) { return x.secteur !== a[1]; }); },
