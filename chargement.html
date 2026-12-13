@@ -56,6 +56,7 @@
   .bar .sum b{font-size:20px}
   .bar .err{color:#dc2626;font-weight:700;font-size:15px;margin-bottom:6px}
   .bar{padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
+  .inframe .bar{padding-bottom:6px}
   .bar .sum{font-size:14px;margin-bottom:5px;gap:6px}
   .bar .sum b{font-size:17px}
   .bar .big{padding:10px;font-size:16px;border-radius:10px;font-weight:700}
@@ -182,8 +183,13 @@ document.addEventListener('input',function(e){
 function pcs(k){ var e=$('pc_'+k), i=document.querySelector('[data-k="'+k+'"][data-f]'); if(e&&i){ var f=+i.getAttribute('data-f'); e.textContent=Q[k]?'= '+Math.round(Q[k]*f)+' p':''; } }
 // ---------- en-tête, barre du bas ----------
 function head(t,back){ $('ttl').textContent=t; var b=$('back'); b.style.display=back?'':'none'; b.onclick=back||null; }
-function bar(html){ var b=$('bar'); if(html==null){ b.style.display='none'; b.innerHTML=''; } else { b.innerHTML=html; b.style.display='block'; } }
-function err(t){ var e=$('berr'); if(e){ e.textContent=t||''; e.style.display=t?'block':'none'; } }
+function bar(html){ var b=$('bar'); if(html==null){ b.style.display='none'; b.innerHTML=''; } else { b.innerHTML=html; b.style.display='block'; } padBar(); }
+// la page garde toujours assez de place en bas pour voir la dernière ligne au-dessus de la barre
+function padBar(){ var b=$('bar'); document.body.style.paddingBottom=((b&&b.style.display!=='none'?b.offsetHeight:0)+24)+'px'; }
+window.addEventListener('resize',padBar);
+// dans l'application (onglets en bas), pas de marge iPhone en plus sous la barre
+try{ if(window.self!==window.top) document.documentElement.className+=' inframe'; }catch(e){ document.documentElement.className+=' inframe'; }
+function err(t){ var e=$('berr'); if(e){ e.textContent=t||''; e.style.display=t?'block':'none'; } padBar(); }
 function prog(n,lab){ return '<div class="prog">'+[1,2,3].map(function(i){ return '<div class="'+(i<=n?'on':'')+'"></div>'; }).join('')+'</div>'+
   '<div class="stepl">Étape '+n+'/3 · '+(lab||['','القطاع · Secteur','المنتجات · Produits','التأكيد · Vérifier'])[n]+'</div>'; }
 
