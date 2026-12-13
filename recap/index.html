@@ -113,17 +113,18 @@
       '<div class="tile"><div class="l">🥛 Lait accepté</div><div class="v">' + fmt(r.lait.litres) + ' L</div></div>' +
       '<div class="tile"><div class="l">🏭 Fabriqué</div><div class="v">' + fmt(r.production.unites) + ' u</div></div></div>';
     h += '<div class="card"><h2>💰 Argent</h2>' + rows([
-      ['Ventes des secteurs (versé + dépenses)', dh(v.ventesTot != null ? v.ventesTot : v.verse + v.depenses)],
+      ['Ventes des secteurs (versé + dépenses + crédit)', dh(v.ventesTot != null ? v.ventesTot : v.verse + v.depenses)],
       ['Versé à l\'usine', dh(v.verse)], ['dont espèces', dh(v.especes), 'sub'], ['dont banque', dh(v.banque), 'sub'],
       ['Dépenses des camions (déjà payées sur les ventes)', dh(v.depenses)]].concat(v.typesDep.map(function (t) { return [t.type, dh(t.montant), 'sub']; })).concat([
+      ['📒 Crédit donné · خرج', dh(v.credit || 0)], ['📒 Crédit payé · دخول', dh(v.creditPaye || 0)], ['Crédit restant chez les clients', dh(v.creditReste || 0), 'sub'],
       ['Commissions vendeurs', dh(v.commission)], ['Lait reçu à payer', dh(r.lait.montant)],
       ['Factures d\'achat TTC', dh(r.achats.ttc)], ['dont pas encore payé', dh(r.achats.nonPaye), 'sub'],
       ['Achats Albane', dh(r.albane.achat)], ['Charges de l\'entreprise', dh(r.charges.total)]]).concat(r.charges.categories.map(function (c) { return [c.cat, dh(c.montant), 'sub']; })).concat([
       ['Solde estimé', dh(s.solde), 'tot']])) + '</div>';
     if (r.secteurs.length) {
-      h += '<div class="card"><h2>🚚 Secteurs</h2><table><tr><th>Secteur</th><th>Vendu</th><th>Versé</th><th>Dép.</th><th>Com.</th></tr>' +
-        r.secteurs.map(function (o) { return '<tr><td>' + esc(o.secteur) + (o.sansRetour ? ' <span class="warn" title="bons sans retour">⚠' + o.sansRetour + '</span>' : '') + '</td><td>' + fmt(o.vendu) + '</td><td>' + fmt(o.verse) + '</td><td>' + fmt(o.depenses) + '</td><td>' + fmt(o.commission) + '</td></tr>'; }).join('') +
-        '<tr style="font-weight:800"><td>Total</td><td>' + fmt(v.vendu) + '</td><td>' + fmt(v.verse) + '</td><td>' + fmt(v.depenses) + '</td><td>' + fmt(v.commission) + '</td></tr></table>' +
+      h += '<div class="card"><h2>🚚 Secteurs</h2><table><tr><th>Secteur</th><th>Vendu</th><th>Versé</th><th>Dép.</th><th>Com.</th><th>Crédit</th></tr>' +
+        r.secteurs.map(function (o) { return '<tr><td>' + esc(o.secteur) + (o.sansRetour ? ' <span class="warn" title="bons sans retour">⚠' + o.sansRetour + '</span>' : '') + '</td><td>' + fmt(o.vendu) + '</td><td>' + fmt(o.verse) + '</td><td>' + fmt(o.depenses) + '</td><td>' + fmt(o.commission) + '</td><td>' + fmt(o.creditReste || 0) + '</td></tr>'; }).join('') +
+        '<tr style="font-weight:800"><td>Total</td><td>' + fmt(v.vendu) + '</td><td>' + fmt(v.verse) + '</td><td>' + fmt(v.depenses) + '</td><td>' + fmt(v.commission) + '</td><td>' + fmt(v.creditReste || 0) + '</td></tr></table>' +
         '<div class="muted" style="text-align:left">' + v.bons + ' bons de chargement' + (v.sansRetour ? ' · <span class="warn">⚠ ' + v.sansRetour + ' sans retour saisi</span>' : '') + '</div></div>';
     }
     if (r.lait.fournisseurs.length) h += '<div class="card"><h2>🥛 Lait reçu</h2>' + rows(r.lait.fournisseurs.map(function (f) { return [f.fournisseur, fmt(f.litres) + ' L · ' + dh(f.montant)]; }).concat([['Total', fmt(r.lait.litres) + ' L · ' + dh(r.lait.montant), 'tot']])) + '</div>';

@@ -102,7 +102,7 @@
     saveArgentChargement: function (L, f) {
       var e = Number(f.especes) || 0, b = Number(f.banque) || 0, dep = {}, dt = 0;
       Object.keys(f.dep || {}).forEach(function (k) { var v = Number(f.dep[k]) || 0; if (v > 0) { dep[k] = v; dt += v; } });
-      var a = { secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: e, banque: b, ventes: e + b,
+      var a = { secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: e, banque: b, ventes: e + b, credit: Number(f.credit) || 0, creditPaye: Number(f.creditPaye) || 0,
         dep: dep, depTot: dt, note: f.note || '', par: f.par || '', commission: commission(e + b, f.secteur) };
       L.forEach(function (x) { if (x.secteur === f.secteur) { x.argent = a; x.pending = true; } });
     },

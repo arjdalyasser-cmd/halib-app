@@ -110,7 +110,7 @@
       if (!f.secteur) throw new Error('Secteur manquant');
       var e = num(f.especes), b = num(f.banque), d = Object.keys(f.dep || {}).some(function (k) { return num(f.dep[k]) > 0; });
       if (e < 0 || b < 0) throw new Error('Montant invalide');
-      if (!(e + b > 0) && !d) throw new Error('Rien à enregistrer');
+      if (!(e + b > 0) && !d && !(num(f.credit) > 0) && !(num(f.creditPaye) > 0)) throw new Error('Rien à enregistrer');
       if (e + b > 0 && !String(f.vendeur || '').trim()) throw new Error('Vendeur manquant');
     },
     saveProduction: function (p) { if (!p.produit) throw new Error('Produit inconnu'); if (!(num(p.caisses) + num(p.unites) > 0)) throw new Error('Quantité fabriquée manquante'); if (num(p.lait) < 0) throw new Error('Litres de lait invalides'); },
@@ -132,7 +132,7 @@
       Object.keys(f.dep || {}).forEach(function (k) { var m = num(f.dep[k]); if (m > 0) { dep[k] = r2(m); t += m; } });
       L = L.filter(function (x) { return x.secteur !== f.secteur; });
       var v = r2(e + b);
-      L.push({ secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: r2(e), banque: r2(b), ventes: v, dep: dep, depTot: r2(t), note: String(f.note || ''), par: String(f.par || ''), commission: (v > 4000 && ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin', 'Madariss'].indexOf(String(f.secteur)) < 0) ? r2(v * 0.015) : 0 });
+      L.push({ secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: r2(e), banque: r2(b), ventes: v, credit: r2(num(f.credit)), creditPaye: r2(num(f.creditPaye)), dep: dep, depTot: r2(t), note: String(f.note || ''), par: String(f.par || ''), commission: (v > 4000 && ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin', 'Madariss'].indexOf(String(f.secteur)) < 0) ? r2(v * 0.015) : 0 });
       return L.sort(function (x, y) { return x.secteur < y.secteur ? -1 : 1; });
     },
     deleteSecteurJour: function (L, a) { return L.filter(function (x) { return x.secteur !== a[1]; }); },

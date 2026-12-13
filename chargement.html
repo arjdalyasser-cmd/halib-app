@@ -449,7 +449,7 @@ var ARG=null;
 function openArg(b){
   ARG=b; Q={}; top0();
   var a=b.argent||{especes:0,banque:0,dep:{},note:''};
-  Q.esp=a.especes||0; Q.ban=a.banque||0; TYPES.forEach(function(t,i){ Q['d'+i]=(a.dep||{})[t]||0; });
+  Q.esp=a.especes||0; Q.ban=a.banque||0; Q.crd=a.credit||0; Q.crp=a.creditPaye||0; TYPES.forEach(function(t,i){ Q['d'+i]=(a.dep||{})[t]||0; });
   head('💰 Argent · '+(SAR[b.secteur]||b.secteur),home);
   var h='<div class="card"><div style="font-size:20px;font-weight:800">'+esc(SAR[b.secteur]||b.secteur)+' <span class="muted">'+esc(SAR[b.secteur]?b.secteur:'')+' · '+frDate(DATE)+'</span></div>'+
     '<div class="muted">'+(b.retour?'Vendu aujourd\'hui : <b>'+sold(b)+' u</b>':'Retour pas encore saisi')+'</div>'+
@@ -457,6 +457,9 @@ function openArg(b){
     '<div class="fam" style="background:#dcfce7;color:#14532d">💵 Argent versé · المال المسلم</div><div class="grp">'+
     '<div class="af"><div class="l">نقدا<small>Espèces (DH)</small></div>'+tin('esp',1)+'</div>'+
     '<div class="af"><div class="l">البنك<small>Banque / virement (DH)</small></div>'+tin('ban',1)+'</div></div>'+
+    '<div class="fam" style="background:#e0e7ff;color:#312e81">📒 Crédit clients · الكريدي</div><div class="grp">'+
+    '<div class="af"><div class="l">خرج<small>Crédit donné (DH)</small></div>'+tin('crd',1)+'</div>'+
+    '<div class="af"><div class="l">دخول<small>Crédit payé (DH)</small></div>'+tin('crp',1)+'</div></div>'+
     '<div class="fam" style="background:#ffedd5;color:#7c2d12">⛽ Dépenses · المصاريف</div><div class="grp">'+
     TYPES.map(function(t,i){ return '<div class="af"><div class="l">'+esc(depAr(t)||t)+'<small>'+esc(t)+' (DH)</small></div>'+tin('d'+i,1)+'</div>'; }).join('')+'</div>';
   $('app').innerHTML=h; $('avend').value=b.vendeur||(b.argent&&b.argent.vendeur)||'';
@@ -465,12 +468,12 @@ function openArg(b){
 }
 function acalc(){
   var v=(Q.esp||0)+(Q.ban||0), d=0; TYPES.forEach(function(t,i){ d+=Q['d'+i]||0; });
-  $('sum').innerHTML='Versé <b>'+fmt(v)+'</b> DH <span class="muted">· dépenses '+fmt(d)+' DH</span>';
+  $('sum').innerHTML='Versé <b>'+fmt(v)+'</b> DH <span class="muted">· dépenses '+fmt(d)+' DH'+((Q.crd||Q.crp)?' · crédit +'+fmt(Q.crd||0)+' / −'+fmt(Q.crp||0):'')+'</span>';
 }
 function saveArg(){
   var dep={}, n=0; TYPES.forEach(function(t,i){ var x=Q['d'+i]||0; if(x>0){ dep[t]=x; n++; } });
   var v=(Q.esp||0)+(Q.ban||0), vend=$('avend').value.trim();
-  if(!(v>0) && !n) return err('Écrire l\'argent ou une dépense · اكتب المبلغ');
+  if(!(v>0) && !n && !(Q.crd>0) && !(Q.crp>0)) return err('Écrire l\'argent ou une dépense · اكتب المبلغ');
   if(v>0 && !vend) return err('Écrire le vendeur · اكتب اسم البائع');
   if(BUSY) return; BUSY=true;
   var b=$('sv'); b.disabled=true; b.textContent='Envoi… · جار الحفظ';
@@ -479,7 +482,7 @@ function saveArg(){
     var bon=null; r.forEach(function(x){ if(x.secteur===ARG.secteur && x.argent) bon=x; });
     doneScreen(['Argent · '+secName(ARG.secteur), 'Versé : '+fmt(v)+' DH', bon&&bon.argent?'Commission : '+fmt(bon.argent.commission)+' DH':''].filter(Boolean), null, null, !HC.online()&&bon&&bon.pending);
   }).withFailureHandler(function(e){ BUSY=false; b.disabled=false; b.textContent='✔ Enregistrer · حفظ'; err('Pas enregistré · لم يتم الحفظ'+(e&&e.message?' : '+e.message:'')); })
-  .saveArgentChargement({date:DATE,secteur:ARG.secteur,vendeur:vend,especes:Q.esp||0,banque:Q.ban||0,dep:dep,note:(ARG.argent&&ARG.argent.note)||'',par:PAR});
+  .saveArgentChargement({date:DATE,secteur:ARG.secteur,vendeur:vend,especes:Q.esp||0,banque:Q.ban||0,credit:Q.crd||0,creditPaye:Q.crp||0,dep:dep,note:(ARG.argent&&ARG.argent.note)||'',par:PAR});
 }
 
 // ---------- Impression : 2 exemplaires A4, chaque exemplaire tient sur 1 page ----------
@@ -532,7 +535,8 @@ function copy(b,ex){
     kv('Espèces · نقدا', a?dh(a.especes):BL)+kv('Banque / virement · البنك', a?dh(a.banque):BL)+
     '<tr class="k"><td>Total versé · المجموع</td><td class="v">'+(a?dh((a.especes||0)+(a.banque||0)):BL)+'</td></tr>'+
     types.map(function(t){ return kv(esc(t)+(depAr(t)?' · '+depAr(t):''), a?(dep[t]?dh(dep[t]):'—'):BL); }).join('')+
-    '<tr class="k"><td>Total dépenses · مجموع المصاريف</td><td class="v">'+(a?dh(a.depTot):BL)+'</td></tr></table></div>';
+    '<tr class="k"><td>Total dépenses · مجموع المصاريف</td><td class="v">'+(a?dh(a.depTot):BL)+'</td></tr>'+
+    kv('Crédit donné · خرج', a?(a.credit?dh(a.credit):'—'):BL)+kv('Crédit payé · دخول', a?(a.creditPaye?dh(a.creditPaye):'—'):BL)+'</table></div>';
   return '<div class="copy"><div class="top"><div class="co"><b>HALIB OUED ZA SARL</b><span>Taourirt · Raouaa</span></div>'+
     '<div class="ttl"><b>Bon de chargement · وصل الشحن</b><span class="no">N° '+esc(isTmp(b.id)?'____________':b.id)+'</span></div>'+
     '<div class="ex">Exemplaire<br>'+esc(ex)+'</div></div>'+
