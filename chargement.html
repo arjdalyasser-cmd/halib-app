@@ -125,7 +125,12 @@ function $(id){ return document.getElementById(id); }
 // Secteurs chargés le soir pour le lendemain : après CUT heures, le bon est daté du jour suivant
 var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour'], CUT=18;
 function nextDay(s){ var p=String(s).split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]+1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function bonDate(){ return (!S.edit && NUIT.indexOf(S.sec)>=0 && DATE===today() && new Date().getHours()>=CUT) ? nextDay(DATE) : DATE; }
+var MANDATE=false; // date choisie à la main (sinon la date suit l'horloge du téléphone)
+function bonDate(){ if(!S.edit && NUIT.indexOf(S.sec)>=0 && !MANDATE) return new Date().getHours()>=CUT ? nextDay(today()) : today(); return DATE; }
+// Application restée ouverte depuis hier : revenir à la date du jour
+function freshDate(){ if(MANDATE || !DATE || DATE>=today()) return; DATE=today(); if($('date') && $('list')){ $('date').value=DATE; reload(); } }
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) freshDate(); });
+setInterval(freshDate,60000);
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function num(v){ var t=String(v==null?'':v).replace(/[\u0660-\u0669]/g,function(c){ return c.charCodeAt(0)-0x660; }).replace(/[\u06F0-\u06F9]/g,function(c){ return c.charCodeAt(0)-0x6F0; }).replace(/[,\u066B\u060C]/g,'.').replace(/[\s\u066C]/g,''); return parseFloat(t); }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
@@ -212,7 +217,7 @@ function home(){
     '<div style="margin:10px 12px"><button class="big" id="new">☀️ Nouveau chargement · شحن جديد</button></div>'+
     '<div class="stepl" style="padding-top:8px">Bons du jour · وصولات اليوم</div><div id="list"></div>';
   $('date').value=DATE; $('par').value=PAR;
-  $('date').onchange=function(){ DATE=$('date').value; reload(); };
+  $('date').onchange=function(){ DATE=$('date').value; MANDATE=(DATE!==today()&&DATE!==nextDay(today())); reload(); };
   $('par').oninput=function(){ PAR=$('par').value.trim(); store('par',PAR); };
   $('new').onclick=function(){ if(!needName()) return; Q={}; S={sec:'',vend:'',edit:null}; stepSec(); };
   bar(null); render(BONS);
