@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Halib Recherche</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a;padding-bottom:30px}
+  header{position:sticky;top:0;z-index:5;background:#0f766e;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px}
+  header h1{margin:0 0 8px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+  header h1 a{color:#fff;font-size:14px;text-decoration:none;background:rgba(255,255,255,.2);padding:6px 10px;border-radius:8px}
+  .q{display:flex;gap:6px}
+  .q input{flex:1;font-size:18px;padding:10px 12px;border:0;border-radius:10px;min-width:0}
+  .q button{border:0;border-radius:10px;background:#fff;color:#0f766e;font-size:18px;font-weight:800;padding:0 14px}
+  .dates{display:flex;gap:6px;margin-top:8px;font-size:13px;align-items:center}
+  .dates input{flex:1;font-size:15px;padding:6px;border:0;border-radius:8px;min-width:0}
+  .dates button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:6px 8px;font-size:13px}
+  .hint{margin:12px;color:#475569;font-size:14px;line-height:1.5}
+  .hint b{color:#0f172a}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 12px}
+  .chips button{border:1px solid #cbd5e1;background:#fff;border-radius:16px;padding:6px 10px;font-size:14px}
+  .card{background:#fff;margin:10px 12px;border-radius:14px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .top{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#64748b}
+  .top b{color:#0f766e}
+  .ti{font-weight:700;font-size:16px;margin:4px 0}
+  .f{font-size:14px;border-top:1px solid #f1f5f9;padding:4px 0;display:flex;justify-content:space-between;gap:10px}
+  .f span{color:#64748b}
+  .f b{text-align:right;font-weight:600}
+  .more{border:0;background:none;color:#0f766e;font-weight:700;padding:4px 0;font-size:14px}
+  .muted{color:#64748b;font-size:14px;text-align:center;margin:12px}
+  mark{background:#fef08a;padding:0}
+  #key{position:fixed;inset:0;background:#f1f5f9;display:none;align-items:center;justify-content:center;z-index:20}
+  #key .card{width:88%;max-width:380px}
+  #key input{width:100%;font-size:20px;padding:12px;border:2px solid #cbd5e1;border-radius:10px;margin:8px 0}
+  #key button{width:100%;font-size:18px;padding:12px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:700}
+  .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 Recherche <a href="../recap/">📊 Récap</a></h1>
+  <form class="q" id="fq"><input id="q" type="search" placeholder="Bon, secteur, produit, fournisseur…" autocomplete="off" enterkeyhint="search"><button>🔎</button></form>
+  <div class="dates">Du <input id="du" type="date"> au <input id="au" type="date"> <button id="clr" type="button">✕</button></div>
+</header>
+<main id="app"></main>
+<div id="key"><div class="card"><h2>🔎 Recherche</h2><label>Code d'accès Bureau · رمز الدخول</label><input id="kk" autocomplete="off" autocapitalize="off"><div id="kerr" style="color:#b91c1c"></div><button id="ksv">OK</button></div></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxvNyFAt-V9lImP3qAyIxPH-OBnoNr-AsniGS6N33ZDqCbfX4o7O3NFWm70kCCdovepFA/exec';
+  var LS = localStorage, $ = function (i) { return document.getElementById(i); };
+  var mk = location.hash.match(/k=([^&]+)/);
+  if (mk) { LS.setItem('hb_key', decodeURIComponent(mk[1])); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  function key() { return LS.getItem('hb_key') || ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function call(fn, args) {
+    return new Promise(function (res, rej) {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var t = setTimeout(function () { if (ctl) ctl.abort(); rej(new Error('net')); }, 60000);
+      fetch(API, { method: 'POST', body: JSON.stringify({ key: key(), a: 'run', x: { fn: fn, args: args } }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { clearTimeout(t); if (j.ok) res(j.r); else { var e = new Error(j.error || 'Erreur'); e.server = true; rej(e); } })
+        .catch(function () { clearTimeout(t); rej(new Error('net')); });
+    });
+  }
+  var WORDS = [];
+  function hl(s) {
+    s = esc(s); if (!WORDS.length) return s;
+    WORDS.forEach(function (w) { if (w.length < 2) return; var re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'); s = s.replace(re, '<mark>$1</mark>'); });
+    return s;
+  }
+  function frd(d) { return d ? d.split('-').reverse().join('/') : ''; }
+  function hint() {
+    var last = []; try { last = JSON.parse(LS.getItem('hs_last') || '[]'); } catch (e) {}
+    $('app').innerHTML = '<div class="hint">Écrivez <b>n\'importe quoi</b> : un n° de bon (BC-261214-11), un secteur (Berkane), un vendeur, un produit (Mrih), un fournisseur, un montant ou une date (14/12/2026).<br>Plusieurs mots = tous doivent être trouvés (ex. <b>berkane mrih</b>).<br>Les dates en haut limitent la période.</div>' +
+      (last.length ? '<div class="hint" style="margin-bottom:4px">Recherches récentes :</div><div class="chips">' + last.map(function (x) { return '<button data-q="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' : '');
+    Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (b) { b.onclick = function () { $('q').value = b.getAttribute('data-q'); go(); }; });
+  }
+  var REQ = 0;
+  function go() {
+    var q = $('q').value.trim(), du = $('du').value, au = $('au').value;
+    if (!q && !du && !au) return hint();
+    if (q) { var last = []; try { last = JSON.parse(LS.getItem('hs_last') || '[]'); } catch (e) {} last = [q].concat(last.filter(function (x) { return x !== q; })).slice(0, 8); LS.setItem('hs_last', JSON.stringify(last)); }
+    WORDS = q.split(/\s+/).filter(Boolean);
+    $('q').blur();
+    $('app').innerHTML = '<p class="muted"><span class="spin">⏳</span> Recherche dans tous les onglets…</p>';
+    var n = ++REQ;
+    call('chercher', [q, du, au]).then(function (r) {
+      if (n !== REQ) return;
+      if (!r.res.length) { $('app').innerHTML = '<p class="muted">Aucun résultat.</p>'; return; }
+      var h = '<p class="muted">' + r.total + ' résultat(s)' + (r.total > r.res.length ? ' · les ' + r.res.length + ' plus récents' : '') + '</p>';
+      h += r.res.map(function (o, i) {
+        var ch = o.champs || [], show = ch.slice(0, 6);
+        return '<div class="card"><div class="top"><b>' + esc(o.t) + '</b><span>' + frd(o.d) + '</span></div><div class="ti">' + hl(o.titre) + '</div>' +
+          show.map(function (c) { return '<div class="f"><span>' + hl(c[0]) + '</span><b>' + hl(c[1]) + '</b></div>'; }).join('') +
+          (ch.length > 6 ? '<div id="m' + i + '" style="display:none">' + ch.slice(6).map(function (c) { return '<div class="f"><span>' + hl(c[0]) + '</span><b>' + hl(c[1]) + '</b></div>'; }).join('') + '</div><button class="more" data-i="' + i + '">+ ' + (ch.length - 6) + ' lignes</button>' : '') +
+          '</div>';
+      }).join('');
+      $('app').innerHTML = h;
+      Array.prototype.forEach.call(document.querySelectorAll('.more'), function (b) { b.onclick = function () { $('m' + b.getAttribute('data-i')).style.display = 'block'; b.remove(); }; });
+    }, function (e) {
+      if (n !== REQ) return;
+      if (e.server && /accès|Réservé|رمز/i.test(e.message)) return askKey(e.message);
+      $('app').innerHTML = '<p class="muted">' + (e.server ? esc(e.message) : '📴 Pas de connexion. La recherche a besoin d\'internet.') + '</p>';
+    });
+  }
+  function askKey(msg) {
+    LS.removeItem('hb_key'); $('key').style.display = 'flex'; $('kerr').textContent = msg || '';
+    $('ksv').onclick = function () { var v = $('kk').value.trim(); if (!v) return; LS.setItem('hb_key', v); $('key').style.display = 'none'; go(); };
+  }
+  $('fq').onsubmit = function (e) { e.preventDefault(); go(); };
+  $('du').onchange = $('au').onchange = function () { if ($('q').value.trim() || $('du').value || $('au').value) go(); };
+  $('clr').onclick = function () { $('du').value = ''; $('au').value = ''; go(); };
+  if (!key()) askKey(); else hint();
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(function () {}); });
+})();
+</script>
+</body>
+</html>
