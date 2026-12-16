@@ -278,8 +278,9 @@ function stepSec(){
 }
 
 // ---------- étape 2 : produits ----------
-// Madariss (écoles) : produits Raouaa seulement
-function prodOk(p){ return S.sec!=='Madariss' || p.origine==='Raouaa'; }
+// Madariss (écoles) et Berkane : produits Raouaa seulement (pas d'Albane)
+var RAOUAA_SEUL=['Madariss','Berkane'];
+function prodOk(p){ return RAOUAA_SEUL.indexOf(S.sec)<0 || p.origine==='Raouaa'; }
 function lignes(){
   var out=[];
   C.forEach(function(p,i){ if(!prodOk(p)) return; var m=mode(p.nom), c=Q['c'+i]||0, x=Q['u'+i]||0, u=Math.round(x*m.f); if(c+u>0) out.push({i:i,produit:p.nom,caisses:c,unites:u,saisi:x,mu:m.u,t:c*p.upc+u,n:nbC(c*p.upc+u,p.upc,c)}); });
