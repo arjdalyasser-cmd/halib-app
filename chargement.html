@@ -123,7 +123,7 @@ function nbC(t,upc,c){ return upc>0 ? Math.ceil(t/upc) : Math.ceil(c||0); }
 function secName(s){ return SAR[s] ? s+' · '+SAR[s] : s; }
 function $(id){ return document.getElementById(id); }
 // Secteurs chargés le soir pour le lendemain : après CUT heures, le bon est daté du jour suivant
-var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour'], CUT=18;
+var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour'], CUT=17;
 function nextDay(s){ var p=String(s).split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]+1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 var MANDATE=false; // date choisie à la main (sinon la date suit l'horloge du téléphone)
 function bonDate(){ if(!S.edit && NUIT.indexOf(S.sec)>=0 && !MANDATE) return new Date().getHours()>=CUT ? nextDay(today()) : today(); return DATE; }
@@ -337,7 +337,7 @@ function save(){
     doneScreen([isTmp(r.id)?(HC.online()?'Bon N° ⏳':'Bon gardé sur le téléphone'):(S.edit?'Bon modifié · ':'Bon N° ')+r.id, secName(S.sec), '📦 '+tots(l).PC+' petites caisses'+(tots(l).GC?' + '+tots(l).GC+' grandes':'')], bon, null, !HC.online()&&(isTmp(r.id)||(bon&&bon.pending)));
     if(isTmp(r.id)) DONE={tmp:r.id,edit:S.edit};
   }).withFailureHandler(function(e){ BUSY=false; b.disabled=false; b.textContent='✔ Enregistrer · حفظ'; err('Pas enregistré · لم يتم الحفظ'+(e&&e.message?' : '+e.message:'')); })
-  [S.edit?'modifierChargement':'saveChargement']({id:S.edit,date:bd,secteur:S.sec,vendeur:S.vend,par:PAR,lignes:l.map(function(x){ return {produit:x.produit,caisses:x.caisses,unites:x.unites}; })});
+  [S.edit?'modifierChargement':'saveChargement']({id:S.edit,date:bd,ts:Date.now(),dateMain:MANDATE,secteur:S.sec,vendeur:S.vend,par:PAR,lignes:l.map(function(x){ return {produit:x.produit,caisses:x.caisses,unites:x.unites}; })});
 }
 function doneScreen(L,bon,next,later){
   ONCALC=null; head('🚚 Chargement · الشحن',null); top0();
