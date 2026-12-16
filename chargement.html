@@ -233,7 +233,7 @@ function manqN(b){ if(b.psIn===''||b.psIn==null) return null; var mp=(Number(b.p
 function render(l){
   var box=$('list'); if(!box) return; box.innerHTML='';
   l.forEach(function(b){
-    var ecole=b.secteur==='Madariss', m=manqN(b), st=(!b.retour&&!ecole)?'wait':(m&&(m.p||m.g)?'bad':(!b.argent?'money':'ok'));
+    var ecole=b.secteur==='Madariss', m=manqN(b), st=(!b.retour&&!ecole)?'wait':(m&&(m.p||m.g)?'bad':(!b.argent&&!sansArg(b.secteur)?'money':'ok'));
     var lab=!b.retour?'🌙 Retour à saisir · في انتظار الرجوع':(st==='bad'?'⚠ Caisses manquantes : '+(m.p?m.p+' petites':'')+(m.p&&m.g?' + ':'')+(m.g?m.g+' grandes':''):(st==='money'?'💰 Argent à saisir · في انتظار المال':'✔ Tout est saisi · تم'));
     var d=document.createElement('div'); d.className='bon '+st;
     d.innerHTML='<div class="h"></div><div class="s a"></div><div class="s b"></div><div class="s c"></div><span class="tag '+st+'"></span>'+
@@ -251,6 +251,7 @@ function render(l){
     d.querySelector('.pp').onclick=function(){ printBon(b); };
     d.querySelector('.rt').onclick=function(){ if(!needName()) return; openRet(b); };
     if(ecole) d.querySelector('.rt').style.display='none'; // Madariss : pas de retour ni de périmés
+    if(sansArg(b.secteur)) d.querySelector('.ar').style.display='none';
     d.querySelector('.dl').onclick=function(){ if(confirm('Supprimer le bon '+idTxt(b.id)+' ? · حذف؟')) google.script.run.withSuccessHandler(function(r){ BONS=r; render(r); }).deleteChargement(b.id,DATE); };
     box.appendChild(d);
   });
@@ -280,6 +281,8 @@ function stepSec(){
 // ---------- étape 2 : produits ----------
 // Madariss (écoles) et Berkane : produits Raouaa seulement (pas d'Albane)
 var RAOUAA_SEUL=['Madariss','Berkane'];
+// Berkane : pas d'argent ni de dépenses à saisir (ni sur le bon imprimé)
+var SANS_ARG=['Berkane']; function sansArg(sec){ return SANS_ARG.indexOf(sec)>=0; }
 function prodOk(p){ return RAOUAA_SEUL.indexOf(S.sec)<0 || p.origine==='Raouaa'; }
 function lignes(){
   var out=[];
@@ -443,7 +446,7 @@ function saveRet(){
   google.script.run.withSuccessHandler(function(r){
     BUSY=false; BONS=r; buzz();
     var bon=null; r.forEach(function(x){ if(x.id===RET.id||(isTmp(RET.id)&&x.secteur===RET.secteur&&x.pending)) bon=bon||x; });
-    doneScreen(['Retour · '+idTxt(bon?bon.id:RET.id), secName(RET.secteur), 'Vendu : '+(T-R-P)+' u'], bon, bon&&!bon.argent?bon:null, !HC.online()&&bon&&bon.pending);
+    doneScreen(['Retour · '+idTxt(bon?bon.id:RET.id), secName(RET.secteur), 'Vendu : '+(T-R-P)+' u'], bon, bon&&!bon.argent&&!sansArg(bon.secteur)?bon:null, !HC.online()&&bon&&bon.pending);
   }).withFailureHandler(function(e){ BUSY=false; b.disabled=false; b.textContent='✔ Enregistrer le retour · حفظ'; err('Pas enregistré · لم يتم الحفظ'+(e&&e.message?' : '+e.message:'')); })
   .saveRetour({id:RET.id,date:DATE,par:PAR,petites:Q.rpc||0,grandes:Number(RET.gsOut)?(Q.rgc||0):'',
     lignes:l.map(function(x){ return {produit:x.produit,rc:x.rc,ru:x.ru,pc:x.pc,pu:x.pu}; }),extra:rextra()});
@@ -543,6 +546,7 @@ function copy(b,ex){
     types.map(function(t){ return kv(esc(t)+(depAr(t)?' · '+depAr(t):''), a?(dep[t]?dh(dep[t]):'—'):BL); }).join('')+
     '<tr class="k"><td>Total dépenses · مجموع المصاريف</td><td class="v">'+(a?dh(a.depTot):BL)+'</td></tr>'+
     kv('Crédit donné · خرج', a?(a.credit?dh(a.credit):'—'):BL)+kv('Crédit payé · دخول', a?(a.creditPaye?dh(a.creditPaye):'—'):BL)+'</table></div>';
+  if(sansArg(b.secteur)) arg='';
   return '<div class="copy"><div class="top"><div class="co"><b>HALIB OUED ZA SARL</b><span>Taourirt · Raouaa</span></div>'+
     '<div class="ttl"><b>Bon de chargement · وصل الشحن</b><span class="no">N° '+esc(isTmp(b.id)?'____________':b.id)+'</span></div>'+
     '<div class="ex">Exemplaire<br>'+esc(ex)+'</div></div>'+
@@ -553,7 +557,7 @@ function copy(b,ex){
     '<tr><th>Caisses</th><th>Unités</th><th>Total</th><th>Caisses</th><th>Unités</th><th>Caisses</th><th>Unités</th></tr></thead><tbody>'+rows+
     '<tr class="tot"><td>TOTAL</td><td></td><td></td>'+cell(T,1)+'<td></td>'+cell(R,b.retour)+'<td></td>'+cell(P,b.retour)+cell(V,b.retour)+'</tr></tbody></table>'+
     '<div class="row">'+cas+arg+'</div>'+
-    '<div class="sg"><div>Responsable du chargement</div><div>Vendeur (matin)</div><div>Retour et argent reçus par</div><div>Vendeur (soir)</div></div></div>';
+    '<div class="sg"><div>Responsable du chargement</div><div>Vendeur (matin)</div><div>'+(sansArg(b.secteur)?'Retour reçu par':'Retour et argent reçus par')+'</div><div>Vendeur (soir)</div></div></div>';
 }
 var SCROLLY=0;
 function screenFit(){
