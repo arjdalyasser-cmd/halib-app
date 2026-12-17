@@ -1,5 +1,5 @@
 /* Halib Compta : garde l'application sur le téléphone pour qu'elle s'ouvre sans internet. */
-var V = 'hc-v28';
+var V = 'hc-v29';
 var FILES = ['./', 'index.html', 'chargement.html', 'offline.js', 'shell.js', 'shell.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'usine/', 'usine/manifest.webmanifest', 'usine/icon-192.png', 'usine/icon-512.png',
   'bureau/', 'bureau/manifest.webmanifest', 'bureau/icon-192.png', 'bureau/icon-512.png',

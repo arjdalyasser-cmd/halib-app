@@ -162,7 +162,8 @@ function isTmp(id){ return HC.isTmp(id); }
 function idTxt(id){ return isTmp(id) ? 'N° en attente' : id; }
 function editBon(b){
   Q={}; S={sec:b.secteur,vend:b.vendeur||'',edit:b.id,retour:b.retour};
-  b.lignes.forEach(function(x){ var j=-1; C.forEach(function(p,i){ if(p.nom===x.produit) j=i; });
+  var vu={}; // une ligne en double ne doit pas doubler la quantité
+  b.lignes.forEach(function(x){ if(vu[x.produit]) return; vu[x.produit]=1; var j=-1; C.forEach(function(p,i){ if(p.nom===x.produit) j=i; });
     if(j<0 && /^Jus 450 g/.test(x.produit)) C.forEach(function(p,i){ if(p.nom.indexOf('Jus 450 g ·')===0) j=i; });
     if(j>=0){ Q['c'+j]=(Q['c'+j]||0)+x.c; Q['u'+j]=r2((Q['u'+j]||0)+x.u/mode(C[j].nom).f); } });
   stepSec();
