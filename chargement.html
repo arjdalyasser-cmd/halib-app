@@ -285,7 +285,7 @@ var RAOUAA_SEUL=['Madariss','Berkane'];
 // Berkane : pas d'argent ni de dépenses à saisir (ni sur le bon imprimé)
 var SANS_ARG=['Berkane']; function sansArg(sec){ return SANS_ARG.indexOf(sec)>=0; }
 // Berkane : gratuit sur la commande. Lait sachet : 2 caisses + 5 L (10 u) par bon ; Mrih 220 g : 1 caisse par 10 caisses.
-var GRAT_SEC='Berkane', GRAT_APRES='BC-261220-14';
+var GRAT_SEC='Berkane', GRAT_APRES='BC-261220-13';
 function gratOn(sec,id){ return sec===GRAT_SEC && (!id || isTmp(id) || String(id)>GRAT_APRES); }
 function gratuit(nom,c,u){ if(/^Lait sachet/.test(nom)) return (c+u>0)?{c:2,u:10}:null; if(/^Mrih/.test(nom)){ var f=Math.floor(c/10); return f?{c:f,u:0}:null; } return null; }
 function commandeDe(nom,c,u,upc){ // total chargé -> commande + gratuit
