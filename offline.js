@@ -59,7 +59,7 @@
         return { produit: p.nom, origine: p.origine, upc: p.upc, c: c, u: u, t: t, rc: '', ru: '', rt: 0, pc: '', pu: '', pt: 0, vendu: t };
       });
   }
-  var SANS_COM = ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin', 'Madariss', 'Youssef-Merzouki', 'Berkane', 'Guercif'];
+  var SANS_COM = ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin', 'Madariss', 'Youssef-Merzouki', 'Berkane'];
   function commission(v, s) { if (SANS_COM.indexOf(String(s)) >= 0) return 0; return v > 4000 ? Math.round(v * 1.5) / 100 : 0; }
   var APPLY = {
     saveChargement: function (L, b, o) {
