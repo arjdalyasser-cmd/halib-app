@@ -539,8 +539,9 @@ function copy(b,ex){
   var rows=b.lignes.map(function(x){
     T+=x.t; R+=x.rt; P+=x.pt; V+=Number(x.vendu)||0;
     var cd=gratOn(b.secteur,b.id)?commandeDe(x.produit,x.c,x.u,x.upc):null;
-    return '<tr><td>'+esc(x.produit)+(cd?'<div style="font-size:.85em">Commande '+cd.c+' c'+(cd.u?' + '+cd.u+' u':'')+' · <b>Gratuit '+cd.g.c+' c'+(cd.g.u?' + '+cd.g.u+' u':'')+'</b> · مجانا</div>':'')+'</td>'+cell(x.c,1)+cell(x.u||'',1)+cell('<b>'+x.t+'</b>',1)+
-      cell(x.rc||'',b.retour)+cell(x.ru||'',b.retour)+cell(x.pc||'',b.retour)+cell(x.pu||'',b.retour)+cell('<b>'+x.vendu+'</b>',b.retour)+'</tr>';
+    var last=sansArg(b.secteur)?cell(cd?'<b>'+cd.g.c+' c'+(cd.g.u?' + '+cd.g.u+' u':'')+'</b>':'',1):cell('<b>'+x.vendu+'</b>',b.retour);
+    return '<tr><td>'+esc(x.produit)+'</td>'+cell(x.c,1)+cell(x.u||'',1)+cell('<b>'+x.t+'</b>',1)+
+      cell(x.rc||'',b.retour)+cell(x.ru||'',b.retour)+cell(x.pc||'',b.retour)+cell(x.pu||'',b.retour)+last+'</tr>';
   }).join('');
   var has=function(z){ return z!==''&&z!=null; };
   var mp=has(b.psIn)?(Number(b.psOut)||0)-(Number(b.psIn)||0):null, mg=has(b.gsIn)?(Number(b.gsOut)||0)-(Number(b.gsIn)||0):null;
@@ -563,9 +564,9 @@ function copy(b,ex){
     '<div class="info"><div><small>Date</small><b>'+frDate(DATE)+'</b></div><div><small>Secteur</small><b>'+esc(secName(b.secteur))+'</b></div>'+
     '<div><small>Vendeur</small><b>'+esc(b.vendeur||(a&&a.vendeur)||'')+'</b></div><div><small>Chargé par</small><b>'+esc(b.par||'')+'</b></div></div>'+
     '<h3>Produits · المنتجات</h3>'+
-    '<table class="t"><thead><tr><th rowspan="2" style="text-align:left">Produit</th><th colspan="3">Chargé le matin</th><th colspan="2">Retour</th><th colspan="2">Périmé · échange</th><th rowspan="2">Vendu</th></tr>'+
+    '<table class="t"><thead><tr><th rowspan="2" style="text-align:left">Produit</th><th colspan="3">Chargé le matin</th><th colspan="2">Retour</th><th colspan="2">Périmé · échange</th><th rowspan="2">'+(sansArg(b.secteur)?'Gratuit · مجانا':'Vendu')+'</th></tr>'+
     '<tr><th>Caisses</th><th>Unités</th><th>Total</th><th>Caisses</th><th>Unités</th><th>Caisses</th><th>Unités</th></tr></thead><tbody>'+rows+
-    '<tr class="tot"><td>TOTAL</td><td></td><td></td>'+cell(T,1)+'<td></td>'+cell(R,b.retour)+'<td></td>'+cell(P,b.retour)+cell(V,b.retour)+'</tr></tbody></table>'+
+    '<tr class="tot"><td>TOTAL</td><td></td><td></td>'+cell(T,1)+'<td></td>'+cell(R,b.retour)+'<td></td>'+cell(P,b.retour)+(sansArg(b.secteur)?'<td></td>':cell(V,b.retour))+'</tr></tbody></table>'+
     '<div class="row">'+cas+arg+'</div>'+
     '<div class="sg"><div>Responsable du chargement</div><div>Vendeur (matin)</div><div>'+(sansArg(b.secteur)?'Retour reçu par':'Retour et argent reçus par')+'</div><div>Vendeur (soir)</div></div></div>';
 }
