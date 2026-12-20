@@ -284,13 +284,14 @@ function stepSec(){
 var RAOUAA_SEUL=['Madariss','Berkane'];
 // Berkane : pas d'argent ni de dépenses à saisir (ni sur le bon imprimé)
 var SANS_ARG=['Berkane']; function sansArg(sec){ return SANS_ARG.indexOf(sec)>=0; }
-// Berkane : gratuit sur la commande. Lait sachet : 2 caisses + 5 L (10 u) par bon ; Mrih 220 g : 1 caisse par 10 caisses.
+// Berkane : gratuit sur la commande. Lait sachet : 2 caisses + 5 L (10 u) par bon ; Mrih 220 g : 1 caisse par 10 caisses ; Yaourt 110 g et Raïbi 165 g : 50 u par 10 caisses.
 var GRAT_SEC='Berkane', GRAT_APRES='BC-261220-13';
 function gratOn(sec,id){ return sec===GRAT_SEC && (!id || isTmp(id) || String(id)>GRAT_APRES); }
-function gratuit(nom,c,u){ if(/^Lait sachet/.test(nom)) return (c+u>0)?{c:2,u:10}:null; if(/^Mrih/.test(nom)){ var f=Math.floor(c/10); return f?{c:f,u:0}:null; } return null; }
+function gratuit(nom,c,u){ if(/^Lait sachet/.test(nom)) return (c+u>0)?{c:2,u:10}:null; if(/^Mrih/.test(nom)){ var f=Math.floor(c/10); return f?{c:f,u:0}:null; } if(/^(Yaourt 110 g|Raïbi grand 165 g)/.test(nom)){ var k=Math.floor(c/10); return k?{c:0,u:50*k}:null; } return null; }
 function commandeDe(nom,c,u,upc){ // total chargé -> commande + gratuit
   if(/^Lait sachet/.test(nom)){ var t=c*upc+u-(2*upc+10); if(t<0) return null; return {c:Math.floor(t/upc),u:t%upc,g:{c:2,u:10}}; }
   if(/^Mrih/.test(nom)){ for(var n=c;n>=0;n--){ if(n+Math.floor(n/10)===c){ var f=Math.floor(n/10); return f?{c:n,u:u,g:{c:f,u:0}}:null; } } }
+  if(/^(Yaourt 110 g|Raïbi grand 165 g)/.test(nom)){ var k=Math.floor(c/10), gu=50*k; if(!k||u<gu) return null; return {c:c,u:u-gu,g:{c:0,u:gu}}; }
   return null; }
 function prodOk(p){ return RAOUAA_SEUL.indexOf(S.sec)<0 || p.origine==='Raouaa'; }
 function lignes(){
