@@ -331,7 +331,7 @@ function stepCheck(){
   $('app').innerHTML=prog(3)+'<div class="card"><div style="font-size:22px;font-weight:800">'+esc(SAR[S.sec]||S.sec)+' <span class="muted">'+esc(SAR[S.sec]?S.sec:'')+'</span></div>'+
     '<div class="muted" style="margin-top:4px">👤 '+esc(S.vend||'—')+' · '+frDate(bonDate())+' · chargé par '+esc(PAR)+'</div>'+
     '<table class="chk">'+l.map(function(x){ var n=nm(x.produit);
-      return '<tr><td>'+esc(n.ar||n.fr)+(n.ar?'<div class="muted">'+esc(n.fr)+'</div>':'')+'</td><td class="n">'+x.cc+' c'+(x.saisi?' + '+x.saisi+' '+x.mu:'')+(x.g?'<div style="color:#15803d;font-weight:800">🎁 + '+x.g.c+' c'+(x.g.u?' + '+(x.g.u/mode(x.produit).f)+' '+x.mu:'')+' gratuit · مجانا</div>':'')+'<div class="muted" style="font-weight:600">= '+x.t+' u</div></td></tr>'; }).join('')+
+      return '<tr><td>'+esc(n.ar||n.fr)+(n.ar?'<div class="muted">'+esc(n.fr)+'</div>':'')+'</td><td class="n">'+x.cc+' c'+(x.saisi?' + '+x.saisi+' '+x.mu:'')+(x.g?'<div style="color:#15803d;font-weight:800">🎁 + '+[x.g.c?x.g.c+' c':'',x.g.u?(x.g.u/mode(x.produit).f)+' '+x.mu:''].filter(Boolean).join(' + ')+' gratuit · مجانا</div>':'')+'<div class="muted" style="font-weight:600">= '+x.t+' u</div></td></tr>'; }).join('')+
     '</table><div style="margin-top:12px;font-size:18px">📦 <b>'+t.PC+'</b> petites caisses'+(t.GC?' + <b>'+t.GC+'</b> grandes':'')+'</div>'+
     (bonDate()!==DATE?'<div class="warn">📅 Chargement du soir : bon daté du '+frDate(bonDate())+' · للغد</div>':'')+
     (S.edit?'<div class="warn">✏️ Modification du bon '+esc(idTxt(S.edit))+(S.retour?' — le retour déjà saisi est gardé':'')+'</div>':'')+'</div>'+
@@ -540,7 +540,7 @@ function copy(b,ex){
   var rows=b.lignes.map(function(x){
     T+=x.t; R+=x.rt; P+=x.pt; V+=Number(x.vendu)||0;
     var cd=gratOn(b.secteur,b.id)?commandeDe(x.produit,x.c,x.u,x.upc):null;
-    var last=sansArg(b.secteur)?cell(cd?'<b>'+cd.g.c+' c'+(cd.g.u?' + '+cd.g.u+' u':'')+'</b>':'',1):cell('<b>'+x.vendu+'</b>',b.retour);
+    var last=sansArg(b.secteur)?cell(cd?'<b>'+[cd.g.c?cd.g.c+' c':'',cd.g.u?cd.g.u+' u':''].filter(Boolean).join(' + ')+'</b>':'',1):cell('<b>'+x.vendu+'</b>',b.retour);
     if(M) return '<tr><td>'+esc(x.produit)+'</td>'+cell(x.c,1)+cell(x.u||'',1)+cell('<b>'+x.t+'</b>',1)+(GR?last:'')+'</tr>';
     return '<tr><td>'+esc(x.produit)+'</td>'+cell(x.c,1)+cell(x.u||'',1)+cell('<b>'+x.t+'</b>',1)+
       cell(x.rc||'',b.retour)+cell(x.ru||'',b.retour)+cell(x.pc||'',b.retour)+cell(x.pu||'',b.retour)+last+'</tr>';
