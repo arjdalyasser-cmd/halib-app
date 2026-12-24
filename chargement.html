@@ -123,7 +123,7 @@ function nbC(t,upc,c){ return upc>0 ? Math.ceil(t/upc) : Math.ceil(c||0); }
 function secName(s){ return SAR[s] ? s+' · '+SAR[s] : s; }
 function $(id){ return document.getElementById(id); }
 // Secteurs chargés le soir pour le lendemain : après CUT heures, le bon est daté du jour suivant
-var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour','Tandit'], CUT=17;
+var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour','Tandit'], CUT=12;
 function nextDay(s){ var p=String(s).split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]+1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 var MANDATE=false; // date choisie à la main (sinon la date suit l'horloge du téléphone)
 function bonDate(){ if(!S.edit && NUIT.indexOf(S.sec)>=0 && !MANDATE) return new Date().getHours()>=CUT ? nextDay(today()) : today(); return DATE; }
