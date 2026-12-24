@@ -192,6 +192,9 @@
       { k: 'cloture', l: 'Date de clôture', t: 'date' }] }
   ];
   var BYK = {}; FORMS.forEach(function (f) { BYK[f.k] = f; });
+  function pdOff() { return LS.getItem('hl_pd') === '0'; }
+  function VF() { return FORMS.filter(function (F) { return F.k !== 'poudre' || !pdOff(); }); }
+  function vis(r) { return r.type !== 'poudre' || !pdOff(); }
 
   // ---------- Limites (onglet Labo_limites du Google Sheet) ----------
   function limits() { return jget('hl_lim', []); }
@@ -290,17 +293,19 @@
     if (bad.length) h += '<div class="warn">🔴 <b>' + bad.length + '</b> fiche(s) hors norme ces 7 derniers jours</div>';
     if (openNc.length) h += '<div class="warn" style="background:#fffbeb;color:#92400e">⚠️ <b>' + openNc.length + '</b> non-conformité(s) ouverte(s)</div>';
     h += '<div class="grid">';
-    FORMS.forEach(function (F) {
+    VF().forEach(function (F) {
       var n = a.filter(function (r) { return r.type === F.k && r.date === d; }).length;
       var b = a.filter(function (r) { return r.type === F.k && r.date >= addDays(d, -7) && recBad(r); }).length;
       h += '<button class="tile" data-k="' + F.k + '"><span class="ic">' + F.ic + '</span>' + esc(F.t) + '<small>' + (n ? n + ' aujourd\'hui' : 'Rien aujourd\'hui') + '</small>' + (b ? '<span class="badge">' + b + '</span>' : '') + '</button>';
     });
     h += '</div><div class="bar"><button id="hist" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">📋 Historique</button><button id="rcp" style="flex:1">📊 Récapitulatif</button></div>';
     h += '<div class="muted">Saisi par : <b>' + esc(LS.getItem('hl_par') || '—') + '</b> · <a href="#" id="chp">changer</a></div>';
+    h += '<div class="muted" style="margin-top:28px"><label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#94a3b8"><input type="checkbox" id="pdsw"' + (pdOff() ? '' : ' checked') + ' style="width:18px;height:18px"> Lait en poudre</label></div>';
     $('app').innerHTML = h;
     [].forEach.call(document.querySelectorAll('.tile'), function (b) { b.onclick = function () { list(b.getAttribute('data-k')); }; });
     $('hist').onclick = function () { list(''); }; $('rcp').onclick = function () { recap(); };
     $('chp').onclick = function (e) { e.preventDefault(); askPar(home); };
+    $('pdsw').onchange = function () { LS.setItem('hl_pd', this.checked ? '1' : '0'); if (RC.k === 'poudre') RC.k = ''; home(); };
   }
   function summary(r) {
     var F = BYK[r.type], parts = [];
@@ -317,7 +322,7 @@
   function list(k) {
     cur = 'list'; var F = BYK[k];
     head(F ? F.ic + ' ' + F.t : '📋 Historique', home);
-    var a = recs().filter(function (r) { return !k || r.type === k; });
+    var a = recs().filter(function (r) { return (!k || r.type === k) && vis(r); });
     a.sort(function (x, y) { return (y.date + (y.ts || '')).localeCompare(x.date + (x.ts || '')); });
     var h = '';
     if (F) h += '<div class="bar"><button id="nw" style="flex:1;font-size:18px;padding:14px">＋ Nouvelle fiche</button></div>';
@@ -422,7 +427,7 @@
     cur = 'recap'; head('📊 Récapitulatif', home);
     if (!RC.du) { RC.du = today(); RC.au = today(); }
     var h = '<div class="filt"><div><label>Du</label><input type="date" id="rdu" value="' + RC.du + '"></div><div><label>Au</label><input type="date" id="rau" value="' + RC.au + '"></div>';
-    h += '<div><label>Fiche</label><select id="rk"><option value="">Toutes les fiches</option>' + FORMS.map(function (F) { return '<option value="' + F.k + '"' + (RC.k === F.k ? ' selected' : '') + '>' + esc(F.t) + '</option>'; }).join('') + '</select></div>';
+    h += '<div><label>Fiche</label><select id="rk"><option value="">Toutes les fiches</option>' + VF().map(function (F) { return '<option value="' + F.k + '"' + (RC.k === F.k ? ' selected' : '') + '>' + esc(F.t) + '</option>'; }).join('') + '</select></div>';
     h += '<div><label>Afficher</label><select id="rb"><option value="">Tout</option><option value="1"' + (RC.bad ? ' selected' : '') + '>Hors norme seulement</option></select></div></div>';
     h += '<div class="bar"><button id="rj" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">Aujourd\'hui</button><button id="r7" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">7 jours</button><button id="rm" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">Ce mois</button></div>';
     h += '<div class="bar"><button id="rp" style="flex:1;font-size:17px;padding:13px">🖨️ Imprimer</button></div><div id="rres"></div>';
@@ -448,7 +453,7 @@
       var per = RC.du === RC.au ? 'du ' + frd(RC.du) : 'du ' + frd(RC.du) + ' au ' + frd(RC.au);
       var h = '', ttl = '<h1 class="ptitle">Halib Oued Za · Laboratoire · Récapitulatif ' + per + '</h1>';
       var tot = 0, totBad = 0;
-      FORMS.forEach(function (F) {
+      VF().forEach(function (F) {
         if (RC.k && RC.k !== F.k) return;
         var rs = a.filter(function (r) { return r.type === F.k; });
         var nb = rs.filter(recBad).length;
