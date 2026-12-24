@@ -129,8 +129,10 @@
       var map = idmap(); Object.keys(r.map || {}).forEach(function (k) { map[k] = r.map[k]; });
       var ks = Object.keys(map); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete map[k]; });
       jset('hc_map', map);
-      var done = {}, errs = jget('hc_err', []);
+      var done = {}, errs = jget('hc_err', []), retry = false;
       (r.done || []).forEach(function (d) {
+        // occupé / verrou / délai : on garde l'envoi pour réessayer, rien n'est perdu
+        if (!d.ok && /verrou|lock|occup|busy|timed? ?out|délai|trop de|too many|Service/i.test(String(d.error || ''))) { var qq = jget('hc_q', []), it = qq.filter(function (x) { return x.op === d.op; })[0]; if (it && (it.tries = (it.tries || 0) + 1) <= 6) { jset('hc_q', qq); retry = true; return; } }
         done[d.op] = 1;
         if (!d.ok) { var o = batch.filter(function (b) { return b.op === d.op; })[0] || {}; errs.push({ fn: o.fn, sec: (o.arg || {}).secteur || '', date: o.date, error: d.error }); }
       });
@@ -143,6 +145,7 @@
       Object.keys(r.lists || {}).forEach(function (d) { jset('hc_srv_' + d, r.lists[d]); });
       syncing = null; status();
       Object.keys(r.lists || {}).forEach(notify);
+      if (retry) { setTimeout(sync, 20000); return; }
       if (nq.length) return sync();
     }, function (e) {
       syncing = null; status();

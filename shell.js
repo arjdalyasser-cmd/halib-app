@@ -204,8 +204,10 @@
     var q = queue(); if (!q.length || !key()) { status(); return Promise.resolve(); }
     var batch = q.slice(0, 15);
     syncing = call('sync', { ops: batch, dates: [] }, 90000).then(function (r) {
-      var done = {}, errs = jget(EK, []);
+      var done = {}, errs = jget(EK, []), retry = false;
       (r.done || []).forEach(function (d) {
+        // occupé / verrou / délai : on garde l'envoi pour réessayer, rien n'est perdu
+        if (!d.ok && /verrou|lock|occup|busy|timed? ?out|délai|trop de|too many|Service/i.test(String(d.error || ''))) { var qq = jget(QK, []), it = qq.filter(function (x) { return x.op === d.op; })[0]; if (it && (it.tries = (it.tries || 0) + 1) <= 6) { jset(QK, qq); retry = true; return; } }
         done[d.op] = 1;
         var o = batch.filter(function (b) { return b.op === d.op; })[0] || {};
         if (!d.ok) { errs.push({ fn: o.fn, error: d.error, t: o.t }); toast('⚠ ' + (LABEL[o.fn] || o.fn) + ' : ' + d.error); }
@@ -214,6 +216,7 @@
       jset(EK, errs.slice(-10));
       jset(QK, queue().filter(function (o) { return !done[o.op]; }));
       syncing = null; status();
+      if (retry) { setTimeout(sync, 20000); return; }
       if (queue().length) return sync();
     }, function (e) { syncing = null; status(); if (badKey(e)) askKey(e.message); throw e; });
     return syncing;
