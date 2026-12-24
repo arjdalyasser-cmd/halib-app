@@ -82,6 +82,7 @@
     table.rt{font-size:10px}
     table.rt td.r{background:#fee2e2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
+  .pbtn{display:block;text-align:center;border:2px solid #7c3aed;color:#7c3aed;background:#fff;border-radius:10px;padding:10px;font-size:15px;font-weight:700}
 </style>
 </head>
 <body>
@@ -182,6 +183,7 @@
     { k: 'nc', ic: '⚠️', t: 'Non-conformité', main: 'zone', f: [
       { k: 'zone', l: 'Zone concernée', t: 'txt', req: 1 },
       { k: 'constat', l: 'Non-conformité constatée', t: 'area' },
+      { k: 'photo', l: 'Photo', t: 'photo' },
       { k: 'quand', l: 'Date et heure', t: 'txt' },
       { k: 'personne', l: 'Personne concernée', t: 'txt' },
       { k: 'corrective', l: 'Action corrective', t: 'area' },
@@ -298,12 +300,12 @@
       var b = a.filter(function (r) { return r.type === F.k && r.date >= addDays(d, -7) && recBad(r); }).length;
       h += '<button class="tile" data-k="' + F.k + '"><span class="ic">' + F.ic + '</span>' + esc(F.t) + '<small>' + (n ? n + ' aujourd\'hui' : 'Rien aujourd\'hui') + '</small>' + (b ? '<span class="badge">' + b + '</span>' : '') + '</button>';
     });
-    h += '</div><div class="bar"><button id="hist" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">📋 Historique</button><button id="rcp" style="flex:1">📊 Récapitulatif</button></div>';
+    h += '</div><div class="bar"><button id="hist" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">📋 Historique</button><button id="rcp" style="flex:1">📊 Récapitulatif</button></div><div class="bar"><button id="trd" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">📈 Tendances</button></div>';
     h += '<div class="muted">Saisi par : <b>' + esc(LS.getItem('hl_par') || '—') + '</b> · <a href="#" id="chp">changer</a></div>';
     h += '<div class="muted" style="margin-top:28px"><label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#94a3b8"><input type="checkbox" id="pdsw"' + (pdOff() ? '' : ' checked') + ' style="width:18px;height:18px"> Lait en poudre</label></div>';
     $('app').innerHTML = h;
     [].forEach.call(document.querySelectorAll('.tile'), function (b) { b.onclick = function () { list(b.getAttribute('data-k')); }; });
-    $('hist').onclick = function () { list(''); }; $('rcp').onclick = function () { recap(); };
+    $('hist').onclick = function () { list(''); }; $('rcp').onclick = function () { recap(); }; $('trd').onclick = function () { trends(); };
     $('chp').onclick = function (e) { e.preventDefault(); askPar(home); };
     $('pdsw').onchange = function () { LS.setItem('hl_pd', this.checked ? '1' : '0'); if (RC.k === 'poudre') RC.k = ''; home(); };
   }
@@ -313,6 +315,7 @@
       if (!fd.k || fd.t === 'area' || fd.k === F.main) return;
       var v = r.v[fd.k]; if (v === '' || v == null || v === false) return;
       if (fd.t === 'chk') v = '✓';
+      if (fd.t === 'photo') { parts.push('📷 photo'); return; }
       if (fd.t === 'date') v = frd(v);
       var bad = isBad(r.type, fd, r.v[fd.k], r.v);
       parts.push(esc(fd.l) + ' <b' + (bad ? ' class="r"' : '') + '>' + esc(v) + (fd.u ? ' ' + fd.u : '') + '</b>');
@@ -348,7 +351,7 @@
     $('flt').oninput = draw; draw();
   }
   function form(k, r, backTo) {
-    cur = 'form'; var F = BYK[k], edit = !!r;
+    cur = 'form'; var F = BYK[k], edit = !!r, photoV = '';
     r = r ? JSON.parse(JSON.stringify(r)) : { id: uid(), type: k, date: today(), ts: now(), v: {} };
     if (!edit) {
       if (r.v.heure === undefined && F.f.some(function (fd) { return fd.k === 'heure'; })) r.v.heure = now();
@@ -360,7 +363,8 @@
       if (fd.s) { h += '</div><div class="sec">' + esc(fd.s) + '</div><div class="card">'; return; }
       var v = r.v[fd.k] == null ? '' : r.v[fd.k], id = 'f_' + fd.k;
       var lab = esc(fd.l) + (fd.u ? ' <small>' + fd.u + '</small>' : '') + '<span class="lim" id="lim_' + fd.k + '"></span>';
-      if (fd.t === 'area') h += '<div class="row col"><label>' + lab + '</label><textarea id="' + id + '">' + esc(v) + '</textarea></div>';
+      if (fd.t === 'photo') { photoV = v; h += '<div class="row col"><label>' + lab + '</label><div id="ph_box"></div><div style="display:flex;gap:8px;margin-top:6px"><label class="pbtn" style="flex:1">📷 Prendre / choisir<input type="file" accept="image/*" capture="environment" id="ph_in" style="display:none"></label><button type="button" class="pbtn" id="ph_rm" style="flex:none">Retirer</button></div></div>'; }
+      else if (fd.t === 'area') h += '<div class="row col"><label>' + lab + '</label><textarea id="' + id + '">' + esc(v) + '</textarea></div>';
       else if (fd.t === 'sel') {
         var opts = fd.o.slice(); if (v && opts.indexOf(v) < 0) opts.push(v);
         h += '<div class="row"><label>' + lab + '</label><select id="' + id + '"><option value=""></option>' + opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + (fd.other ? '<option value="__autre">Autre…</option>' : '') + '</select></div>';
@@ -379,10 +383,40 @@
     h = h.replace(/<div class="card"><\/div>/g, '');
     $('app').innerHTML = h;
     function val(fd) {
+      if (fd.t === 'photo') return photoV || '';
       var el = $('f_' + fd.k); if (!el) return '';
       if (fd.t === 'chk') return el.classList.contains('on');
       if (fd.t === 'pn' || fd.t === 'ap' || fd.t === 'on') return el.getAttribute('data-v') || '';
       return el.value.trim();
+    }
+    function photoUi(rid) {
+      var box = $('ph_box');
+      function show() {
+        $('ph_rm').style.display = photoV ? '' : 'none';
+        if (!photoV) { box.innerHTML = '<div class="lim">Aucune photo</div>'; return; }
+        if (/^data:/.test(photoV)) { box.innerHTML = '<img src="' + photoV + '" style="max-width:100%;border-radius:10px">'; return; }
+        box.innerHTML = '<div class="lim">Chargement de la photo…</div>';
+        call('labPhoto', [rid]).then(function (d) { if (d && photoV && !/^data:/.test(photoV)) box.innerHTML = '<img src="' + d + '" style="max-width:100%;border-radius:10px">'; else if (!d) box.innerHTML = '<div class="lim">Photo introuvable</div>'; })
+          .catch(function () { box.innerHTML = '<div class="lim">📷 Photo enregistrée (visible avec connexion)</div>'; });
+      }
+      $('ph_in').onchange = function () {
+        var f = this.files && this.files[0]; if (!f) return;
+        box.innerHTML = '<div class="lim">Préparation…</div>';
+        var rd = new FileReader();
+        rd.onload = function () {
+          var im = new Image();
+          im.onload = function () {
+            var M = 1000, w = im.width, hh = im.height, sc = Math.min(1, M / Math.max(w, hh));
+            var c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(hh * sc);
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+            photoV = c.toDataURL('image/jpeg', 0.6); show();
+          };
+          im.src = rd.result;
+        };
+        rd.readAsDataURL(f);
+      };
+      $('ph_rm').onclick = function () { photoV = ''; $('ph_in').value = ''; show(); };
+      show();
     }
     function cur_() { var o = {}; F.f.forEach(function (fd) { if (fd.k) o[fd.k] = val(fd); }); return o; }
     function check() {
@@ -398,6 +432,7 @@
     }
     F.f.forEach(function (fd) {
       if (!fd.k) return; var el = $('f_' + fd.k);
+      if (fd.t === 'photo') { photoUi(r.id); return; }
       if (fd.t === 'chk') el.onclick = function () { var on = !el.classList.contains('on'); el.classList.toggle('on', on); el.textContent = on ? '✓' : ''; };
       else if (fd.t === 'pn' || fd.t === 'ap' || fd.t === 'on') [].forEach.call(el.querySelectorAll('button'), function (b) {
         b.onclick = function () { var o = b.getAttribute('data-o'), same = el.getAttribute('data-v') === o; el.setAttribute('data-v', same ? '' : o); [].forEach.call(el.querySelectorAll('button'), function (x) { x.classList.toggle('on', !same && x === b); }); };
@@ -469,6 +504,7 @@
             var v = r.v[fd.k], bad = isBad(r.type, fd, v, r.v);
             if (v === true || (fd.t === 'chk' && v)) v = '✓'; else if (v === false || v == null) v = '';
             if (fd.t === 'date') v = frd(v);
+            if (fd.t === 'photo') v = v ? '📷' : '';
             return '<td class="' + (bad ? 'r' : '') + (fd.t === 'area' || fd.t === 'txt' ? ' tx' : '') + '">' + esc(v) + '</td>';
           }).join('') + '<td>' + esc(r.par || '') + '</td></tr>';
         });
@@ -489,6 +525,72 @@
       $('rres').innerHTML = h;
     }
     draw();
+  }
+  var TR = { k: 'reception', f: 'ac', g: '', j: 30 };
+  var TCOL = ['#7c3aed', '#0891b2', '#ea580c', '#16a34a', '#db2777', '#ca8a04', '#2563eb', '#64748b'];
+  function trends() {
+    cur = 'trends'; head('📈 Tendances', home);
+    var TF = ['reception', 'pasteur', 'process', 'accord'];
+    var F = BYK[TR.k], nf = F.f.filter(function (fd) { return fd.t === 'num'; });
+    if (!nf.some(function (fd) { return fd.k === TR.f; })) TR.f = nf[0].k;
+    var gk = TR.k === 'reception' ? 'coop' : 'produit';
+    var h = '<div class="filt"><div><label>Fiche</label><select id="tk">' + TF.map(function (k) { return '<option value="' + k + '"' + (k === TR.k ? ' selected' : '') + '>' + esc(BYK[k].t) + '</option>'; }).join('') + '</select></div>';
+    h += '<div><label>Valeur</label><select id="tf">' + nf.map(function (fd) { return '<option value="' + fd.k + '"' + (fd.k === TR.f ? ' selected' : '') + '>' + esc(fd.l) + '</option>'; }).join('') + '</select></div>';
+    h += '<div><label>' + (gk === 'coop' ? 'Coopérative' : 'Produit') + '</label><select id="tg"><option value="">Tous</option></select></div>';
+    h += '<div><label>Période</label><select id="tj">' + [[7, '7 jours'], [30, '30 jours'], [90, '3 mois'], [180, '6 mois']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === TR.j ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div></div>';
+    h += '<div id="tres"></div><div class="bar noprint"><button id="tp" style="flex:1">🖨️ Imprimer</button></div>';
+    $('app').innerHTML = h;
+    $('tk').onchange = function () { TR.k = this.value; TR.g = ''; trends(); };
+    $('tf').onchange = function () { TR.f = this.value; load_(); };
+    $('tg').onchange = function () { TR.g = this.value; load_(); };
+    $('tj').onchange = function () { TR.j = Number(this.value); load_(); };
+    $('tp').onclick = function () { window.print(); };
+    function load_() {
+      var du = addDays(today(), -TR.j + 1);
+      if (du < addDays(today(), -60)) {
+        $('tres').innerHTML = '<div class="muted">Chargement…</div>';
+        call('labList', [du, today()]).then(function (r) { draw(r.recs || [], du); }).catch(function () { $('tres').innerHTML = '<div class="warn">Pas de connexion : seuls les 60 derniers jours sont disponibles hors ligne.</div>'; });
+      } else draw(recs(), du);
+    }
+    function draw(all, du) {
+      var fd = F.f.filter(function (x) { return x.k === TR.f; })[0];
+      var a = all.filter(function (r) { return r.type === TR.k && r.date >= du && r.date <= today() && !isNaN(num(r.v[TR.f])); });
+      var groups = {}; a.forEach(function (r) { var g = r.v[gk] || '—'; (groups[g] = groups[g] || []).push(r); });
+      var names = Object.keys(groups).sort();
+      var sel = $('tg'); sel.innerHTML = '<option value="">Tous</option>' + names.concat(TR.g && names.indexOf(TR.g) < 0 ? [TR.g] : []).map(function (n) { return '<option' + (n === TR.g ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+      if (TR.g) names = names.filter(function (n) { return n === TR.g; });
+      var pts = []; names.forEach(function (n) { groups[n].forEach(function (r) { pts.push(num(r.v[TR.f])); }); });
+      var ttl = '<h1 class="ptitle">Halib Oued Za · Laboratoire · Tendance ' + esc(F.t) + ' · ' + esc(fd.l) + (TR.g ? ' · ' + esc(TR.g) : '') + ' · du ' + frd(du) + ' au ' + frd(today()) + '</h1>';
+      if (!pts.length) { $('tres').innerHTML = ttl + '<div class="muted">Aucune valeur pour cette période.</div>'; return; }
+      var lim = limFor(TR.k, TR.f, names.length === 1 ? names[0] : '');
+      if (lim && lim.produit && names.length !== 1) lim = null;
+      var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts);
+      if (lim) { if (lim.min !== '' && lim.min != null) lo = Math.min(lo, lim.min); if (lim.max !== '' && lim.max != null) hi = Math.max(hi, lim.max); }
+      var pad = (hi - lo) * 0.12 || Math.abs(hi) * 0.05 || 1; lo -= pad; hi += pad;
+      var W = 360, H = 210, L = 38, R = 8, T = 10, B = 24, nd = TR.j;
+      function X(d) { var p = d.split('-').map(Number), q = du.split('-').map(Number); var i = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(q[0], q[1] - 1, q[2])) / 864e5); return L + (nd > 1 ? i / (nd - 1) : .5) * (W - L - R); }
+      function Y(v) { return T + (hi - v) / (hi - lo) * (H - T - B); }
+      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">';
+      for (var i = 0; i <= 4; i++) { var v = lo + (hi - lo) * i / 4, y = Y(v); svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#eef2f7"/><text x="' + (L - 4) + '" y="' + (y + 3) + '" font-size="9" text-anchor="end" fill="#94a3b8">' + (Math.round(v * 100) / 100) + '</text>'; }
+      if (lim) [lim.min, lim.max].forEach(function (v) { if (v === '' || v == null) return; svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#dc2626" stroke-dasharray="4 3" stroke-width="1.2"/>'; });
+      svg += '<text x="' + L + '" y="' + (H - 6) + '" font-size="9" fill="#94a3b8">' + frd(du).slice(0, 5) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" font-size="9" text-anchor="end" fill="#94a3b8">' + frd(today()).slice(0, 5) + '</text>';
+      var rows = '';
+      names.forEach(function (n, gi) {
+        var c = TCOL[gi % TCOL.length], rs = groups[n].slice().sort(function (x, y) { return (x.date + (x.v.heure || x.ts || '')).localeCompare(y.date + (y.v.heure || y.ts || '')); });
+        var byD = {}; rs.forEach(function (r) { (byD[r.date] = byD[r.date] || []).push(num(r.v[TR.f])); });
+        var ds = Object.keys(byD).sort(), path = '';
+        ds.forEach(function (d, i) { var m = byD[d].reduce(function (s, x) { return s + x; }, 0) / byD[d].length; path += (i ? 'L' : 'M') + X(d).toFixed(1) + ' ' + Y(m).toFixed(1); });
+        if (ds.length > 1) svg += '<path d="' + path + '" fill="none" stroke="' + c + '" stroke-width="2"/>';
+        rs.forEach(function (r) { var v = num(r.v[TR.f]), bad = isBad(TR.k, fd, r.v[TR.f], r.v); svg += '<circle cx="' + X(r.date).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (bad ? 3.6 : 2.6) + '" fill="' + (bad ? '#dc2626' : c) + '"' + (bad ? ' stroke="#fff" stroke-width="1"' : '') + '/>'; });
+        var xs = rs.map(function (r) { return num(r.v[TR.f]); }), nb = rs.filter(function (r) { return isBad(TR.k, fd, r.v[TR.f], r.v); }).length;
+        var mo = xs.reduce(function (s, x) { return s + x; }, 0) / xs.length, f2 = function (x) { return String(Math.round(x * 100) / 100).replace('.', ','); };
+        rows += '<tr><td style="text-align:left"><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:' + c + ';margin-right:5px"></span>' + esc(n) + '</td><td>' + xs.length + '</td><td>' + f2(mo) + '</td><td>' + f2(Math.min.apply(null, xs)) + '</td><td>' + f2(Math.max.apply(null, xs)) + '</td><td class="' + (nb ? 'r' : '') + '">' + (nb ? nb + ' (' + Math.round(nb * 100 / xs.length) + ' %)' : '0') + '</td></tr>';
+      });
+      svg += '</svg>';
+      var limTxt = lim ? '<div class="stat">Limites : ' + (lim.min !== '' && lim.min != null ? lim.min : '…') + ' – ' + (lim.max !== '' && lim.max != null ? lim.max : '…') + ' (traits rouges) · points rouges = hors norme</div>' : '<div class="stat">' + (names.length > 1 ? 'Choisissez un seul ' + (gk === 'coop' ? 'fournisseur' : 'produit') + ' pour voir ses limites.' : 'Pas de limite pour cette valeur.') + '</div>';
+      $('tres').innerHTML = ttl + '<div class="rc"><h2>' + esc(fd.l) + (fd.u ? ' (' + esc(fd.u) + ')' : '') + '</h2>' + limTxt + svg + '</div><div class="rc"><table class="rt"><tr><th>' + (gk === 'coop' ? 'Coopérative' : 'Produit') + '</th><th>Nb</th><th>Moyenne</th><th>Min</th><th>Max</th><th>Hors norme</th></tr>' + rows + '</table></div>';
+    }
+    load_();
   }
   function askPar(next) {
     var p = prompt('Votre prénom (ex. Hannane) :', LS.getItem('hl_par') || '');
