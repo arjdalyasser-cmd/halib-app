@@ -1,11 +1,12 @@
 /* Halib Compta : garde l'application sur le téléphone pour qu'elle s'ouvre sans internet. */
-var V = 'hc-v50';
+var V = 'hc-v51';
 var FILES = ['./', 'index.html', 'chargement.html', 'offline.js', 'shell.js', 'shell.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'usine/', 'usine/manifest.webmanifest', 'usine/icon-192.png', 'usine/icon-512.png',
   'bureau/', 'bureau/manifest.webmanifest', 'bureau/icon-192.png', 'bureau/icon-512.png',
   'recap/', 'recap/manifest.webmanifest', 'recap/icon-192.png', 'recap/icon-512.png',
   'recherche/', 'recherche/manifest.webmanifest', 'recherche/icon-192.png',
-  'labo/', 'labo/manifest.webmanifest', 'labo/icon-192.png', 'labo/icon-512.png'];
+  'labo/', 'labo/manifest.webmanifest', 'labo/icon-192.png', 'labo/icon-512.png',
+  'tresorerie/', 'tresorerie/manifest.webmanifest', 'tresorerie/icon-192.png', 'tresorerie/icon-512.png'];
 function key(url) { var u = new URL(url); u.search = ''; u.hash = ''; if (u.pathname.slice(-1) === '/') u.pathname += 'index.html'; return u.href; }
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) {
