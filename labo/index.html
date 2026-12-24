@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Halib Laboratoire</title>
+<meta name="theme-color" content="#7c3aed">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f3ff;color:#0f172a;padding-bottom:calc(env(safe-area-inset-bottom) + 90px)}
+  header{position:sticky;top:0;z-index:5;background:#7c3aed;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;display:flex;align-items:center;gap:8px}
+  header h1{margin:0;font-size:19px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:10px;padding:8px 11px;font-size:15px;font-weight:700}
+  #st{font-size:12px;background:rgba(255,255,255,.18);border-radius:10px;padding:4px 8px;white-space:nowrap}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px}
+  .tile{background:#fff;border:0;border-radius:16px;padding:14px 10px;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:15px;font-weight:700;color:#0f172a;position:relative;min-height:92px}
+  .tile .ic{font-size:26px;display:block;margin-bottom:6px}
+  .tile small{display:block;font-weight:500;color:#64748b;margin-top:4px;font-size:12px}
+  .badge{position:absolute;top:8px;right:8px;background:#dc2626;color:#fff;border-radius:10px;font-size:12px;padding:2px 7px}
+  .card{background:#fff;margin:10px 12px;border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .sec{margin:16px 12px 4px;font-size:13px;font-weight:800;color:#6d28d9;text-transform:uppercase;letter-spacing:.03em}
+  .row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f1f5f9}
+  .row:last-child{border-bottom:0}
+  .row label{flex:1;font-size:16px}
+  .row label small{color:#94a3b8;font-size:12px;display:block}
+  .row input,.row select,.row textarea{font-size:18px;padding:9px 10px;border:2px solid #e2e8f0;border-radius:10px;background:#fff;color:#0f172a;width:46%;min-width:0}
+  .row textarea{width:100%;min-height:70px;font-size:16px}
+  .row.col{flex-direction:column;align-items:stretch}
+  .row input.bad,.row select.bad{border-color:#dc2626;background:#fef2f2}
+  .row input:focus,.row select:focus,.row textarea:focus{outline:0;border-color:#7c3aed}
+  .seg{display:flex;gap:6px;width:46%}
+  .seg button{flex:1;border:2px solid #e2e8f0;background:#fff;border-radius:10px;padding:9px 4px;font-size:14px;font-weight:700;color:#475569}
+  .seg button.on{border-color:#7c3aed;background:#ede9fe;color:#5b21b6}
+  .seg button.on.r{border-color:#dc2626;background:#fee2e2;color:#991b1b}
+  .chk{width:46%;display:flex;justify-content:flex-end}
+  .chk button{border:2px solid #e2e8f0;background:#fff;border-radius:10px;width:54px;height:42px;font-size:22px}
+  .chk button.on{border-color:#16a34a;background:#dcfce7}
+  .lim{font-size:11px;color:#94a3b8}
+  .save{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(transparent,#f5f3ff 30%)}
+  .save button{width:100%;border:0;border-radius:14px;background:#7c3aed;color:#fff;font-size:19px;font-weight:800;padding:15px}
+  .save button.alt{background:#fff;color:#7c3aed;border:2px solid #7c3aed;margin-top:8px;font-size:16px;padding:11px}
+  .item{background:#fff;margin:8px 12px;border-radius:14px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:5px solid #16a34a}
+  .item.r{border-left-color:#dc2626}
+  .item.o{border-left-color:#f59e0b}
+  .item .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+  .item .t span{color:#64748b;font-weight:500;font-size:13px}
+  .item .v{font-size:13px;color:#334155;margin-top:4px;line-height:1.6}
+  .item .v b.r{color:#dc2626}
+  .pend{font-size:11px;color:#b45309}
+  .muted{color:#64748b;text-align:center;margin:18px 12px;font-size:14px}
+  .bar{display:flex;gap:8px;margin:10px 12px;align-items:center}
+  .bar input{flex:1;font-size:16px;padding:8px;border:2px solid #e2e8f0;border-radius:10px;min-width:0}
+  .bar button{border:0;background:#7c3aed;color:#fff;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700}
+  .warn{background:#fef2f2;color:#991b1b;border-radius:12px;padding:10px 12px;margin:10px 12px;font-size:14px}
+  .ok{background:#dcfce7;color:#14532d;border-radius:12px;padding:10px 12px;margin:10px 12px;font-size:15px;font-weight:700;text-align:center}
+  #key{position:fixed;inset:0;background:#f5f3ff;display:none;align-items:center;justify-content:center;z-index:20}
+  #key .card{width:88%;max-width:380px}
+  #key input{width:100%;font-size:20px;padding:12px;border:2px solid #cbd5e1;border-radius:10px;margin:8px 0}
+  #key button{width:100%;font-size:18px;padding:12px;border:0;border-radius:10px;background:#7c3aed;color:#fff;font-weight:700}
+</style>
+</head>
+<body>
+<header><button id="back" style="display:none">‹</button><h1 id="ttl">🧪 Laboratoire</h1><span id="st"></span></header>
+<main id="app"></main>
+<div id="key"><div class="card"><h2>🧪 Laboratoire</h2><label>Code d'accès</label><input id="kk" autocomplete="off" autocapitalize="off"><div id="kerr" style="color:#b91c1c"></div><button id="ksv">OK</button></div></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxvNyFAt-V9lImP3qAyIxPH-OBnoNr-AsniGS6N33ZDqCbfX4o7O3NFWm70kCCdovepFA/exec';
+  var LS = localStorage, $ = function (i) { return document.getElementById(i); };
+  var mk = location.hash.match(/k=([^&]+)/);
+  if (mk) { LS.setItem('hl_key', decodeURIComponent(mk[1])); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  function key() { return LS.getItem('hl_key') || ''; }
+  function jget(k, d) { try { var v = JSON.parse(LS.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function jset(k, v) { LS.setItem(k, JSON.stringify(v)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function now() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function frd(d) { return d ? String(d).split('-').reverse().join('/') : ''; }
+  function addDays(s, n) { var p = s.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function num(v) { var t = String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, function (c) { return c.charCodeAt(0) - 0x660; }).replace(/[,\u066B]/g, '.').replace(/\s/g, ''); return t === '' ? NaN : parseFloat(t); }
+  function uid() { return 'L-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  // ---------- Listes ----------
+  var COOPS = ['Assola', 'Chorok', 'Khitir'];
+  var PRODS = ['Raïbi', 'Yaourt brassé', 'Yaourt ferme', 'Yaourt à boire', 'Lben', 'Assir', 'Mrih', 'Beurre'];
+  var LAITS = ['Lait sachet', 'Lait carton'];
+  var AROMES = ['Nature', 'Fraise', 'Vanille', 'Banane', 'Pêche', 'Abricot', 'Grenadine', 'Coco', 'Avocat', 'Panaché', 'Frais'];
+  var GERMES = ['Coliformes totaux (VRBL)', 'Levures et moisissures', 'Entérobactéries'];
+
+  // ---------- Écrans (seulement les cases ✅ des fiches papier) ----------
+  // t: num | txt | area | sel | pn (négatif/positif) | ap (absence/présence) | on (oui/non) | chk | time | date
+  var FORMS = [
+    { k: 'reception', ic: '🚛', t: 'Lait cru · réception', main: 'coop', f: [
+      { s: 'Coopérative' },
+      { k: 'coop', l: 'Coopérative', t: 'sel', o: COOPS, other: true, req: 1 },
+      { k: 'heure', l: 'Heure d\'arrivée', t: 'time' },
+      { k: 'qte', l: 'Quantité annoncée', u: 'L', t: 'num' },
+      { s: 'Analyses' },
+      { k: 'temp', l: 'T°C', t: 'num' }, { k: 'ac', l: 'AC', u: '°D', t: 'num' }, { k: 'al', l: 'AL', t: 'num' }, { k: 'ph', l: 'pH', t: 'num' },
+      { s: 'Après déchargement' },
+      { k: 'antibio', l: 'Antibiotique', t: 'pn' }, { k: 'esd', l: 'ESD', t: 'num' },
+      { k: 'rem', l: 'Remarque', t: 'area' }] },
+    { k: 'pasteur', ic: '🥛', t: 'Lait pasteurisé', main: 'produit', f: [
+      { k: 'produit', l: 'Lait', t: 'sel', o: LAITS, other: true },
+      { s: 'Analyses' },
+      { k: 'd', l: 'D (densité)', t: 'num' }, { k: 'temp', l: 'T°C', t: 'num' }, { k: 'ac', l: 'AC', u: '°D', t: 'num' }, { k: 'ph', l: 'pH', t: 'num' },
+      { k: 'al', l: 'AL', t: 'num' }, { k: 'mg', l: 'MG', t: 'num' }, { k: 'esd', l: 'ESD', t: 'num' }, { k: 'brix', l: 'Brix', t: 'num' }, { k: 'tp', l: 'TP', t: 'num' },
+      { s: 'Pasteurisation' },
+      { k: 'debut', l: 'Début pasto', t: 'time' }, { k: 'fin', l: 'Fin pasto', t: 'time' },
+      { k: 'rem', l: 'Remarque', t: 'area' }] },
+    { k: 'process', ic: '⚗️', t: 'Process dérivés', main: 'produit', f: [
+      { k: 'produit', l: 'Produit', t: 'sel', o: PRODS, other: true, req: 1 },
+      { k: 'masse', l: 'Qté masse blanche', u: 'T', t: 'num' },
+      { k: 'oper', l: 'Opérateur', t: 'txt' },
+      { k: 'antibio', l: 'Antibiotique', t: 'pn' },
+      { s: 'Préparation du mixte' },
+      { k: 'tlait', l: 'T° lait standardisé', t: 'num' },
+      { k: 'sucre', l: 'Sucre', t: 'chk' }, { k: 'poudre', l: 'Poudre de lait', t: 'chk' }, { k: 'amidon', l: 'Amidon 1', t: 'chk' }, { k: 'nata', l: 'Nata', t: 'chk' },
+      { k: 'ferment', l: 'Ferment', t: 'txt' }, { k: 'tferm', l: 'T° fermentation', t: 'num' }, { k: 'dferm', l: 'Début fermentation', t: 'time' },
+      { s: 'Contrôle mixte fin hydratation' },
+      { k: 'hfin', l: 'Heure fin', t: 'time' }, { k: 'md', l: 'D', t: 'num' }, { k: 'mac', l: 'AC', u: '°D', t: 'num' }, { k: 'mph', l: 'pH', t: 'num' }, { k: 'mal', l: 'AL', t: 'num' },
+      { s: 'Pasteurisation' },
+      { k: 'tpasto', l: 'T° pasto', t: 'num' }, { k: 'teau', l: 'T° eau chaude', t: 'num' },
+      { s: 'Produit fini' },
+      { k: 'texture', l: 'Texture', t: 'chk' }, { k: 'aspect', l: 'Aspect', t: 'chk' }, { k: 'gout', l: 'Goût', t: 'chk' },
+      { k: 'cuve', l: 'Cuve N°', t: 'txt' }, { k: 'dlc', l: 'DLC', t: 'date' }, { k: 'ac', l: 'AC', u: '°D', t: 'num' }, { k: 'ph', l: 'pH', t: 'num' },
+      { k: 'rem', l: 'Remarque', t: 'area' }] },
+    { k: 'accord', ic: '✅', t: 'Accord conditionnement', main: 'produit', f: [
+      { k: 'produit', l: 'Produit', t: 'sel', o: PRODS, other: true, req: 1 },
+      { k: 'arome', l: 'Arôme', t: 'sel', o: AROMES, other: true },
+      { k: 'cuve', l: 'Cuve', t: 'txt' }, { k: 'heure', l: 'Heure', t: 'time' },
+      { s: 'Physico-chimique' },
+      { k: 'ph', l: 'pH', t: 'num' }, { k: 'ac', l: 'AC', u: '°D', t: 'num' },
+      { s: 'Organoleptique' },
+      { k: 'texture', l: 'Texture', t: 'chk' }, { k: 'aspect', l: 'Aspect', t: 'chk' }, { k: 'gout', l: 'Goût', t: 'chk' },
+      { s: 'Décision' },
+      { k: 'conforme', l: 'Conforme', t: 'on' }, { k: 'dlc', l: 'DLC', t: 'date' },
+      { k: 'rem', l: 'Remarque', t: 'area' }] },
+    { k: 'microbio', ic: '🦠', t: 'Analyses microbio', main: 'produit', f: [
+      { k: 'cat', l: 'Type', t: 'sel', o: ['Lait pasteurisé', 'Dérivés'] },
+      { k: 'produit', l: 'Produit', t: 'sel', o: LAITS.concat(PRODS), other: true, req: 1 },
+      { k: 'arome', l: 'Arôme / lot', t: 'txt' },
+      { k: 'germe', l: 'Micro-organisme / milieu', t: 'sel', o: GERMES, other: true },
+      { k: 'res', l: 'Résultat', t: 'ap' },
+      { k: 'dlc', l: 'DLC', t: 'date' },
+      { k: 'rem', l: 'Remarque', t: 'area' }] },
+    { k: 'poudre', ic: '📦', t: 'Lait en poudre', main: 'produit', f: [
+      { k: 'type', l: 'Utilisation', t: 'sel', o: ['Lait en poudre', 'Préparation laitière'] },
+      { k: 'produit', l: 'Produit préparé', t: 'sel', o: ['Raïbi', 'Lben', 'Yaourt', 'Fromage'], other: true, req: 1 },
+      { k: 'lot', l: 'Origine / N° du lot', t: 'txt' },
+      { k: 'kg', l: 'Quantité utilisée', u: 'kg', t: 'num' },
+      { k: 'prep', l: 'Quantité préparée', u: 'L', t: 'num' },
+      { k: 'reliquat', l: 'Reliquat (stock restant)', u: 'kg', t: 'num' },
+      { k: 'rem', l: 'Remarque', t: 'area' }] },
+    { k: 'nc', ic: '⚠️', t: 'Non-conformité', main: 'zone', f: [
+      { k: 'zone', l: 'Zone concernée', t: 'txt', req: 1 },
+      { k: 'constat', l: 'Non-conformité constatée', t: 'area' },
+      { k: 'quand', l: 'Date et heure', t: 'txt' },
+      { k: 'personne', l: 'Personne concernée', t: 'txt' },
+      { k: 'corrective', l: 'Action corrective', t: 'area' },
+      { k: 'cause', l: 'Cause possible', t: 'area' },
+      { k: 'preventive', l: 'Action préventive', t: 'area' },
+      { k: 'resp', l: 'Responsable de l\'action', t: 'txt' },
+      { k: 'statut', l: 'Statut', t: 'sel', o: ['Ouverte', 'Clôturée'] },
+      { k: 'cloture', l: 'Date de clôture', t: 'date' }] }
+  ];
+  var BYK = {}; FORMS.forEach(function (f) { BYK[f.k] = f; });
+
+  // ---------- Limites (onglet Labo_limites du Google Sheet) ----------
+  function limits() { return jget('hl_lim', []); }
+  function limFor(form, field, prod) {
+    var L = limits(), best = null;
+    L.forEach(function (x) {
+      if (x.ecran !== form || x.champ !== field) return;
+      if (x.produit && x.produit !== prod) return;
+      if (!best || (x.produit && !best.produit)) best = x;
+    });
+    return best;
+  }
+  function isBad(form, fd, v, rec) {
+    if (v === '' || v == null) return false;
+    if (fd.t === 'pn') return v === 'Positif';
+    if (fd.t === 'ap') return v === 'Présence';
+    if (fd.t === 'on') return v === 'Non';
+    if (fd.t === 'num') {
+      var n = num(v); if (isNaN(n)) return false;
+      var l = limFor(form, fd.k, rec && rec.produit);
+      if (!l) return false;
+      if (l.min !== '' && l.min != null && n < Number(l.min)) return true;
+      if (l.max !== '' && l.max != null && n > Number(l.max)) return true;
+    }
+    return false;
+  }
+  function recBad(r) {
+    var F = BYK[r.type]; if (!F) return false;
+    return F.f.some(function (fd) { return fd.k && isBad(r.type, fd, r.v[fd.k], r.v); });
+  }
+
+  // ---------- Données locales + envoi ----------
+  // hl_recs : toutes les fiches connues (serveur + en attente) ; hl_q : envois en attente
+  function recs() { return jget('hl_recs', []); }
+  function setRecs(a) { jset('hl_recs', a); }
+  function queue() { return jget('hl_q', []); }
+  function setQueue(q) { jset('hl_q', q); status(); }
+  function call(fn, args) {
+    return new Promise(function (res, rej) {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var t = setTimeout(function () { if (ctl) ctl.abort(); rej(new Error('net')); }, 45000);
+      fetch(API, { method: 'POST', body: JSON.stringify({ key: key(), a: 'run', x: { fn: fn, args: args } }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { clearTimeout(t); if (j.ok) res(j.r); else { var e = new Error(j.error || 'Erreur'); e.server = true; rej(e); } })
+        .catch(function () { clearTimeout(t); rej(new Error('net')); });
+    });
+  }
+  var SYNCING = false;
+  function status(msg) {
+    var q = queue().length;
+    $('st').textContent = msg || (q ? '⏳ ' + q + ' à envoyer' : (navigator.onLine === false ? '📴 Hors ligne' : '✓ Envoyé'));
+  }
+  function sync() {
+    if (SYNCING) return; var q = queue(); if (!q.length) { status(); return; }
+    SYNCING = true; status('⏳ Envoi…');
+    call('labSync', [q]).then(function (r) {
+      var done = {}; (r.done || []).forEach(function (id) { done[id] = 1; });
+      setQueue(queue().filter(function (o) { return !done[o.op]; }));
+      var a = recs(); a.forEach(function (x) { if (x.pend && !queue().some(function (o) { return o.id === x.id; })) delete x.pend; }); setRecs(a);
+      SYNCING = false; status(); if (cur === 'home') home();
+    }).catch(function (e) {
+      SYNCING = false;
+      if (e.server && /code|accès/i.test(e.message)) { askKey(e.message); return; }
+      status(navigator.onLine === false ? '📴 Hors ligne' : '⚠️ Pas envoyé');
+    });
+  }
+  function load() {
+    var from = addDays(today(), -60);
+    return call('labList', [from, addDays(today(), 1)]).then(function (r) {
+      if (r.limites) jset('hl_lim', r.limites);
+      var q = queue(), pendIds = {}; q.forEach(function (o) { pendIds[o.id] = o; });
+      var a = (r.recs || []).filter(function (x) { return !pendIds[x.id]; });
+      recs().forEach(function (x) { if (pendIds[x.id] && pendIds[x.id].a !== 'del') a.push(x); });
+      setRecs(a); jset('hl_t', Date.now());
+    });
+  }
+  function saveRec(r) {
+    var a = recs().filter(function (x) { return x.id !== r.id; }); r.pend = 1; a.push(r); setRecs(a);
+    var q = queue().filter(function (o) { return o.id !== r.id || o.a === 'del'; });
+    q.push({ op: uid(), a: 'save', id: r.id, type: r.type, date: r.date, par: r.par, v: r.v }); setQueue(q); sync();
+  }
+  function delRec(r) {
+    setRecs(recs().filter(function (x) { return x.id !== r.id; }));
+    var q = queue().filter(function (o) { return o.id !== r.id; });
+    q.push({ op: uid(), a: 'del', id: r.id, type: r.type }); setQueue(q); sync();
+  }
+
+  // ---------- Écrans ----------
+  var cur = 'home';
+  function head(t, back) { $('ttl').textContent = t; $('back').style.display = back ? '' : 'none'; $('back').onclick = back || null; window.scrollTo(0, 0); }
+  function home() {
+    cur = 'home'; head('🧪 Laboratoire');
+    var d = today(), a = recs(), h = '';
+    var bad = a.filter(function (r) { return r.date >= addDays(d, -7) && recBad(r); });
+    var openNc = a.filter(function (r) { return r.type === 'nc' && r.v.statut !== 'Clôturée'; });
+    if (bad.length) h += '<div class="warn">🔴 <b>' + bad.length + '</b> fiche(s) hors norme ces 7 derniers jours</div>';
+    if (openNc.length) h += '<div class="warn" style="background:#fffbeb;color:#92400e">⚠️ <b>' + openNc.length + '</b> non-conformité(s) ouverte(s)</div>';
+    h += '<div class="grid">';
+    FORMS.forEach(function (F) {
+      var n = a.filter(function (r) { return r.type === F.k && r.date === d; }).length;
+      var b = a.filter(function (r) { return r.type === F.k && r.date >= addDays(d, -7) && recBad(r); }).length;
+      h += '<button class="tile" data-k="' + F.k + '"><span class="ic">' + F.ic + '</span>' + esc(F.t) + '<small>' + (n ? n + ' aujourd\'hui' : 'Rien aujourd\'hui') + '</small>' + (b ? '<span class="badge">' + b + '</span>' : '') + '</button>';
+    });
+    h += '</div><div class="bar"><button id="hist" style="flex:1;background:#fff;color:#7c3aed;border:2px solid #7c3aed">📋 Historique de tout</button></div>';
+    h += '<div class="muted">Saisi par : <b>' + esc(LS.getItem('hl_par') || '—') + '</b> · <a href="#" id="chp">changer</a></div>';
+    $('app').innerHTML = h;
+    [].forEach.call(document.querySelectorAll('.tile'), function (b) { b.onclick = function () { list(b.getAttribute('data-k')); }; });
+    $('hist').onclick = function () { list(''); };
+    $('chp').onclick = function (e) { e.preventDefault(); askPar(home); };
+  }
+  function summary(r) {
+    var F = BYK[r.type], parts = [];
+    F.f.forEach(function (fd) {
+      if (!fd.k || fd.t === 'area' || fd.k === F.main) return;
+      var v = r.v[fd.k]; if (v === '' || v == null || v === false) return;
+      if (fd.t === 'chk') v = '✓';
+      if (fd.t === 'date') v = frd(v);
+      var bad = isBad(r.type, fd, r.v[fd.k], r.v);
+      parts.push(esc(fd.l) + ' <b' + (bad ? ' class="r"' : '') + '>' + esc(v) + (fd.u ? ' ' + fd.u : '') + '</b>');
+    });
+    return parts.join(' · ');
+  }
+  function list(k) {
+    cur = 'list'; var F = BYK[k];
+    head(F ? F.ic + ' ' + F.t : '📋 Historique', home);
+    var a = recs().filter(function (r) { return !k || r.type === k; });
+    a.sort(function (x, y) { return (y.date + (y.ts || '')).localeCompare(x.date + (x.ts || '')); });
+    var h = '';
+    if (F) h += '<div class="bar"><button id="nw" style="flex:1;font-size:18px;padding:14px">＋ Nouvelle fiche</button></div>';
+    h += '<div class="bar"><input id="flt" type="search" placeholder="Filtrer : produit, coopérative, date…"></div><div id="lst"></div>';
+    $('app').innerHTML = h;
+    if (F) $('nw').onclick = function () { form(k, null); };
+    function draw() {
+      var q = $('flt').value.toLowerCase().trim(), out = '', last = '';
+      a.forEach(function (r) {
+        var G = BYK[r.type]; if (!G) return;
+        var txt = (G.t + ' ' + frd(r.date) + ' ' + JSON.stringify(r.v)).toLowerCase();
+        if (q && q.split(/\s+/).some(function (w) { return txt.indexOf(w) < 0; })) return;
+        if (r.date !== last) { out += '<div class="sec">' + frd(r.date) + '</div>'; last = r.date; }
+        var cls = recBad(r) ? ' r' : (r.type === 'nc' && r.v.statut !== 'Clôturée' ? ' o' : '');
+        out += '<div class="item' + cls + '" data-id="' + esc(r.id) + '"><div class="t">' + (k ? '' : G.ic + ' ') + esc(r.v[G.main] || G.t) + (r.v.arome ? ' · ' + esc(r.v.arome) : '') + '<span>' + esc(r.v.heure || r.ts || '') + '</span></div>'
+          + '<div class="v">' + summary(r) + '</div>' + (r.pend ? '<div class="pend">⏳ pas encore envoyé</div>' : '') + '</div>';
+      });
+      $('lst').innerHTML = out || '<div class="muted">Aucune fiche.</div>';
+      [].forEach.call(document.querySelectorAll('.item'), function (el) {
+        el.onclick = function () { var id = el.getAttribute('data-id'); var r = recs().filter(function (x) { return x.id === id; })[0]; if (r) form(r.type, r, k); };
+      });
+    }
+    $('flt').oninput = draw; draw();
+  }
+  function form(k, r, backTo) {
+    cur = 'form'; var F = BYK[k], edit = !!r;
+    r = r ? JSON.parse(JSON.stringify(r)) : { id: uid(), type: k, date: today(), ts: now(), v: {} };
+    if (!edit) {
+      if (r.v.heure === undefined && F.f.some(function (fd) { return fd.k === 'heure'; })) r.v.heure = now();
+      if (k === 'nc') { r.v.quand = frd(today()) + ' ' + now(); r.v.statut = 'Ouverte'; }
+    }
+    head(F.ic + ' ' + F.t, function () { list(backTo === undefined ? k : backTo); });
+    var h = '<div class="card"><div class="row"><label>Date</label><input type="date" id="f_date" value="' + esc(r.date) + '"></div></div><div class="card">';
+    F.f.forEach(function (fd) {
+      if (fd.s) { h += '</div><div class="sec">' + esc(fd.s) + '</div><div class="card">'; return; }
+      var v = r.v[fd.k] == null ? '' : r.v[fd.k], id = 'f_' + fd.k;
+      var lab = esc(fd.l) + (fd.u ? ' <small>' + fd.u + '</small>' : '') + '<span class="lim" id="lim_' + fd.k + '"></span>';
+      if (fd.t === 'area') h += '<div class="row col"><label>' + lab + '</label><textarea id="' + id + '">' + esc(v) + '</textarea></div>';
+      else if (fd.t === 'sel') {
+        var opts = fd.o.slice(); if (v && opts.indexOf(v) < 0) opts.push(v);
+        h += '<div class="row"><label>' + lab + '</label><select id="' + id + '"><option value=""></option>' + opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + (fd.other ? '<option value="__autre">Autre…</option>' : '') + '</select></div>';
+      }
+      else if (fd.t === 'pn' || fd.t === 'ap' || fd.t === 'on') {
+        var pr = fd.t === 'pn' ? ['Négatif', 'Positif'] : fd.t === 'ap' ? ['Absence', 'Présence'] : ['Oui', 'Non'];
+        h += '<div class="row"><label>' + lab + '</label><div class="seg" id="' + id + '" data-v="' + esc(v) + '">' + pr.map(function (o, i) { return '<button type="button" data-o="' + o + '" class="' + (v === o ? 'on' : '') + (i ? ' r' : '') + '">' + o + '</button>'; }).join('') + '</div></div>';
+      }
+      else if (fd.t === 'chk') h += '<div class="row"><label>' + lab + '</label><div class="chk"><button type="button" id="' + id + '" class="' + (v ? 'on' : '') + '">' + (v ? '✓' : '') + '</button></div></div>';
+      else {
+        var ty = fd.t === 'num' ? 'text" inputmode="decimal' : fd.t === 'time' ? 'time' : fd.t === 'date' ? 'date' : 'text';
+        h += '<div class="row"><label>' + lab + '</label><input id="' + id + '" type="' + ty + '" value="' + esc(v) + '" autocomplete="off"></div>';
+      }
+    });
+    h += '</div><div style="height:20px"></div><div class="save"><button id="sv">💾 Enregistrer</button>' + (edit ? '<button class="alt" id="dl">🗑 Supprimer cette fiche</button>' : '') + '</div>';
+    h = h.replace(/<div class="card"><\/div>/g, '');
+    $('app').innerHTML = h;
+    function val(fd) {
+      var el = $('f_' + fd.k); if (!el) return '';
+      if (fd.t === 'chk') return el.classList.contains('on');
+      if (fd.t === 'pn' || fd.t === 'ap' || fd.t === 'on') return el.getAttribute('data-v') || '';
+      return el.value.trim();
+    }
+    function cur_() { var o = {}; F.f.forEach(function (fd) { if (fd.k) o[fd.k] = val(fd); }); return o; }
+    function check() {
+      var o = cur_();
+      F.f.forEach(function (fd) {
+        if (!fd.k) return; var el = $('f_' + fd.k);
+        if (fd.t === 'num') {
+          el.classList.toggle('bad', isBad(k, fd, o[fd.k], o));
+          var l = limFor(k, fd.k, o.produit), s = $('lim_' + fd.k);
+          if (s) s.textContent = l ? '  (' + (l.min !== '' && l.min != null ? l.min : '…') + ' – ' + (l.max !== '' && l.max != null ? l.max : '…') + ')' : '';
+        }
+      });
+    }
+    F.f.forEach(function (fd) {
+      if (!fd.k) return; var el = $('f_' + fd.k);
+      if (fd.t === 'chk') el.onclick = function () { var on = !el.classList.contains('on'); el.classList.toggle('on', on); el.textContent = on ? '✓' : ''; };
+      else if (fd.t === 'pn' || fd.t === 'ap' || fd.t === 'on') [].forEach.call(el.querySelectorAll('button'), function (b) {
+        b.onclick = function () { var o = b.getAttribute('data-o'), same = el.getAttribute('data-v') === o; el.setAttribute('data-v', same ? '' : o); [].forEach.call(el.querySelectorAll('button'), function (x) { x.classList.toggle('on', !same && x === b); }); };
+      });
+      else if (fd.t === 'sel') el.onchange = function () {
+        if (el.value === '__autre') { var t = prompt(fd.l); if (t && t.trim()) { var op = document.createElement('option'); op.textContent = t.trim(); el.insertBefore(op, el.lastChild); el.value = t.trim(); } else el.value = ''; }
+        check();
+      };
+      else el.oninput = check;
+    });
+    check();
+    $('sv').onclick = function () {
+      var o = cur_(), miss = F.f.filter(function (fd) { return fd.req && !o[fd.k]; });
+      if (miss.length) { alert('À remplir : ' + miss.map(function (fd) { return fd.l; }).join(', ')); return; }
+      if (!LS.getItem('hl_par')) { askPar(function () { $('sv').onclick(); }); return; }
+      r.v = o; r.date = $('f_date').value || today(); r.par = LS.getItem('hl_par');
+      saveRec(r);
+      var bad = recBad(r);
+      $('app').innerHTML = '<div class="ok">✓ Enregistré</div>' + (bad ? '<div class="warn">🔴 Attention : valeur hors norme sur cette fiche.</div>' : '')
+        + '<div class="bar"><button id="again" style="flex:1;padding:14px;font-size:17px">＋ Une autre fiche ' + esc(F.t) + '</button></div><div class="bar"><button id="gh" style="flex:1;padding:14px;font-size:17px;background:#fff;color:#7c3aed;border:2px solid #7c3aed">🏠 Accueil</button></div>';
+      $('again').onclick = function () { form(k, null, backTo); }; $('gh').onclick = home;
+    };
+    if (edit) $('dl').onclick = function () { if (confirm('Supprimer cette fiche ?')) { delRec(r); list(backTo === undefined ? k : backTo); } };
+  }
+  function askPar(next) {
+    var p = prompt('Votre prénom (ex. Hannane) :', LS.getItem('hl_par') || '');
+    if (p && p.trim()) { LS.setItem('hl_par', p.trim()); next && next(); }
+  }
+  function askKey(err) {
+    $('key').style.display = 'flex'; $('kerr').textContent = err || ''; $('kk').value = '';
+    $('ksv').onclick = function () { var k = $('kk').value.trim(); if (!k) return; LS.setItem('hl_key', k); $('key').style.display = 'none'; start(); };
+  }
+  function start() {
+    if (!key()) { askKey(''); return; }
+    home(); status();
+    load().then(function () { if (cur === 'home') home(); sync(); }).catch(function (e) {
+      if (e.server && /code|accès/i.test(e.message)) askKey(e.message); else status(navigator.onLine === false ? '📴 Hors ligne' : '');
+    });
+  }
+  window.addEventListener('online', sync);
+  setInterval(sync, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { sync(); if (Date.now() - (jget('hl_t', 0)) > 300000) load().then(function () { if (cur === 'home') home(); }).catch(function () {}); } });
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(function () {}); });
+  start();
+})();
+</script>
+</body>
+</html>
