@@ -187,6 +187,7 @@
     return call('trList', []).then(function (r) {
       var q = queue(), pendIds = {}; q.forEach(function (o) { pendIds[o.id] = o; });
       var a = (r.recs || []).filter(function (x) { return !pendIds[x.id]; });
+      a.forEach(function (x) { if (x.type === 'pay' && !x.v.date) x.v.date = x.date; if (x.type === 'chq' && !x.v.dep) x.v.dep = x.date; });
       recs().forEach(function (x) { if (pendIds[x.id] && pendIds[x.id].a !== 'del') a.push(x); });
       setRecs(a); jset('tr_t', Date.now());
     });
