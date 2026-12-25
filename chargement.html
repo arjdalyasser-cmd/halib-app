@@ -125,10 +125,12 @@ function $(id){ return document.getElementById(id); }
 // Secteurs chargés le soir pour le lendemain : après CUT heures, le bon est daté du jour suivant
 var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour','Tandit'], CUT=12;
 function nextDay(s){ var p=String(s).split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]+1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-var MANDATE=false; // date choisie à la main (sinon la date suit l'horloge du téléphone)
-function bonDate(){ if(!S.edit && NUIT.indexOf(S.sec)>=0 && !MANDATE) return new Date().getHours()>=CUT ? nextDay(today()) : today(); return DATE; }
+var MANDATE=false, MANDATE_T=0; // date choisie à la main (sinon la date suit l'horloge du téléphone)
+// une date choisie à la main n'est gardée que 2 heures (sinon l'appli restée ouverte met les bons du soir sur un vieux jour)
+function manOk(){ if(MANDATE && Date.now()-MANDATE_T>2*3600*1000){ MANDATE=false; } return MANDATE; }
+function bonDate(){ if(!S.edit && NUIT.indexOf(S.sec)>=0 && !manOk()) return new Date().getHours()>=CUT ? nextDay(today()) : today(); return DATE; }
 // Application restée ouverte depuis hier : revenir à la date du jour
-function freshDate(){ if(MANDATE || !DATE || DATE>=today()) return; DATE=today(); if($('date') && $('list')){ $('date').value=DATE; reload(); } }
+function freshDate(){ if(manOk() || !DATE || DATE>=today()) return; DATE=today(); if($('date') && $('list')){ $('date').value=DATE; reload(); } }
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) freshDate(); });
 setInterval(freshDate,60000);
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -218,7 +220,7 @@ function home(){
     '<div style="margin:10px 12px"><button class="big" id="new">☀️ Nouveau chargement · شحن جديد</button></div>'+
     '<div class="stepl" style="padding-top:8px">Bons du jour · وصولات اليوم</div><div id="list"></div>';
   $('date').value=DATE; $('par').value=PAR;
-  $('date').onchange=function(){ DATE=$('date').value; MANDATE=(DATE!==today()&&DATE!==nextDay(today())); reload(); };
+  $('date').onchange=function(){ DATE=$('date').value; MANDATE=(DATE!==today()&&DATE!==nextDay(today())); MANDATE_T=Date.now(); reload(); };
   $('par').oninput=function(){ PAR=$('par').value.trim(); store('par',PAR); };
   $('new').onclick=function(){ if(!needName()) return; Q={}; S={sec:'',vend:'',edit:null}; stepSec(); };
   bar(null); render(BONS);
@@ -351,7 +353,7 @@ function save(){
     doneScreen([isTmp(r.id)?(HC.online()?'Bon N° ⏳':'Bon gardé sur le téléphone'):(S.edit?'Bon modifié · ':'Bon N° ')+r.id, secName(S.sec), '📦 '+tots(l).PC+' petites caisses'+(tots(l).GC?' + '+tots(l).GC+' grandes':'')], bon, null, !HC.online()&&(isTmp(r.id)||(bon&&bon.pending)));
     if(isTmp(r.id)) DONE={tmp:r.id,edit:S.edit};
   }).withFailureHandler(function(e){ BUSY=false; b.disabled=false; b.textContent='✔ Enregistrer · حفظ'; err('Pas enregistré · لم يتم الحفظ'+(e&&e.message?' : '+e.message:'')); })
-  [S.edit?'modifierChargement':'saveChargement']({id:S.edit,date:bd,ts:Date.now(),dateMain:MANDATE,secteur:S.sec,vendeur:S.vend,par:PAR,lignes:l.map(function(x){ return {produit:x.produit,caisses:x.caisses,unites:x.unites}; })});
+  [S.edit?'modifierChargement':'saveChargement']({id:S.edit,date:bd,ts:Date.now(),dateMain:manOk(),secteur:S.sec,vendeur:S.vend,par:PAR,lignes:l.map(function(x){ return {produit:x.produit,caisses:x.caisses,unites:x.unites}; })});
 }
 function doneScreen(L,bon,next,later){
   ONCALC=null; head('🚚 Chargement · الشحن',null); top0();
