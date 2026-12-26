@@ -253,7 +253,8 @@ function render(l){
     d.querySelector('.md').onclick=function(){ if(!needName()) return; editBon(b); };
     d.querySelector('.pp').onclick=function(){ printBon(b); };
     d.querySelector('.rt').onclick=function(){ if(!needName()) return; openRet(b); };
-    if(ecole) d.querySelector('.rt').style.display='none'; // Madariss : pas de retour ni de périmés
+    if(ecole) d.querySelector('.rt').style.display='none';
+    if(caissesSeul(b.secteur)) d.querySelector('.rt').textContent='📦 Caisses rentrées'; // Madariss : pas de retour ni de périmés
     if(sansArg(b.secteur)) d.querySelector('.ar').style.display='none';
     d.querySelector('.dl').onclick=function(){ if(confirm('Supprimer le bon '+idTxt(b.id)+' ? · حذف؟')) google.script.run.withSuccessHandler(function(r){ BONS=r; render(r); }).deleteChargement(b.id,DATE); };
     box.appendChild(d);
@@ -283,7 +284,9 @@ function stepSec(){
 
 // ---------- étape 2 : produits ----------
 // Madariss (écoles) et Berkane : produits Raouaa seulement (pas d'Albane)
-var RAOUAA_SEUL=['Madariss','Berkane'];
+var RAOUAA_SEUL=['Madariss','Berkane','Jami3a-Oujda'];
+// Jami3a-Oujda : comme Madariss (pas d'invendus ni de périmés) mais le soir on saisit les caisses rentrées
+var CAISSES_SEUL=['Jami3a-Oujda']; function caissesSeul(sec){ return CAISSES_SEUL.indexOf(sec)>=0; }
 // Berkane : pas d'argent ni de dépenses à saisir (ni sur le bon imprimé)
 var SANS_ARG=['Berkane']; function sansArg(sec){ return SANS_ARG.indexOf(sec)>=0; }
 // Berkane : gratuit sur la commande. Lait sachet : 2 caisses + 5 L (10 u) par bon ; Mrih 220 g : 1 caisse par 10 caisses ; Yaourt 110 g et Raïbi 165 g : 50 u par 10 caisses.
@@ -388,11 +391,16 @@ function retStep1(){
     '<div class="fam" style="background:#e0e7ff;color:#312e81">📦 Caisses vides rentrées · الصناديق الفارغة</div><div class="grp">'+
     '<div class="pr"><div class="nm"><div class="a">صناديق صغيرة</div><div class="b">Petites caisses · sorties le matin : <b>'+RET.psOut+'</b></div></div>'+stp('rpc','عدد · nombre')+'</div>'+
     (Number(RET.gsOut)?'<div class="pr"><div class="nm"><div class="a">صناديق كبيرة</div><div class="b">Grandes caisses (beurre) · sorties : <b>'+RET.gsOut+'</b></div></div>'+stp('rgc','عدد · nombre')+'</div>':'')+
-    '</div><div class="sec">↩ Invendus rentrés · السلعة الراجعة</div>'+
+    '</div>'+(caissesSeul(RET.secteur)?'':'<div class="sec">↩ Invendus rentrés · السلعة الراجعة</div>'+
     byFam(RET.L,function(x){ return x.produit; },function(x,i){
       return '<div class="pr" id="rl'+i+'"><div class="nm">'+pname(x.produit)+'<div class="b">Chargé le matin : <b>'+inU(x.t,x.produit)+'</b></div></div>'+
-        '<div class="qs">'+stp('rc'+i)+qin('r'+i,x.produit)+'</div></div>'; });
+        '<div class="qs">'+stp('rc'+i)+qin('r'+i,x.produit)+'</div></div>'; }));
   $('app').innerHTML=h;
+  if(caissesSeul(RET.secteur)){
+    bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="sv">✔ Enregistrer les caisses · حفظ</button>');
+    ONCALC=function(){ $('sum').innerHTML='📦 Rentrées : <b>'+(Q.rpc||0)+'</b> petites'+(Number(RET.gsOut)?' · <b>'+(Q.rgc||0)+'</b> grandes':'')+manq(); return false; }; ONCALC();
+    $('sv').onclick=saveRet; return;
+  }
   bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="nx">Périmés · التالي →</button>');
   ONCALC=rcalc; rcalc();
   $('nx').onclick=function(){ if(rcalc()) return; retStep2(); };
