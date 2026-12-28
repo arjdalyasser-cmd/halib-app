@@ -190,6 +190,7 @@
       a.forEach(function (x) { if (x.type === 'pay' && !x.v.date) x.v.date = x.date; if (x.type === 'chq' && !x.v.dep) x.v.dep = x.date; });
       recs().forEach(function (x) { if (pendIds[x.id] && pendIds[x.id].a !== 'del') a.push(x); });
       setRecs(a); jset('tr_t', Date.now());
+      try { echFix(); } catch (e) {}
     });
   }
   function recDate(r) { var v = r.v; return r.type === 'fac' ? (v.dfac || today()) : r.type === 'pay' ? (v.date || today()) : r.type === 'chq' ? (v.dep || today()) : (r.date || today()); }
@@ -216,12 +217,16 @@
     if (v.unite === 'jfdm') return endMonth(addDays(dfac, n), 0);
     return addMonths(dfac, n);
   }
+  // Échéance = toujours le délai donné pour le fournisseur (pas la date imprimée sur la facture).
+  function echFix(nom) {
+    all('fac').forEach(function (f) { if (nom && f.v.four !== nom) return; var c = calcEch(f.v.four, f.v.dfac); if (c && f.v.ech !== c) { f.v.ech = c; saveRec(f); } });
+  }
   function delaiTxt(v) { var n = n0(v.delai); return v.unite === 'jours' ? n + ' jours' : v.unite === 'fdm' ? (n ? n + ' mois, ' : '') + 'fin de mois' : v.unite === 'jfdm' ? n + ' jours fin de mois' : n + ' mois'; }
   function facs() {
     var P = all('pay');
     return all('fac').map(function (r) {
       var v = r.v, pays = P.filter(function (p) { return p.v.fac === r.id; }), paid = pays.reduce(function (s, p) { return s + n0(p.v.montant); }, 0), ttc = n0(v.ttc);
-      return { r: r, v: v, pays: pays, paid: r2(paid), ttc: ttc, rest: r2(ttc - paid), ech: v.ech || calcEch(v.four, v.dfac) };
+      return { r: r, v: v, pays: pays, paid: r2(paid), ttc: ttc, rest: r2(ttc - paid), ech: calcEch(v.four, v.dfac) || v.ech, echImp: v.ech };
     });
   }
   function openFacs() { return facs().filter(function (f) { return f.v.doc !== 'proforma' && f.rest > 0.005; }).sort(function (a, b) { return (a.ech || '9').localeCompare(b.ech || '9'); }); }
@@ -472,14 +477,14 @@
     var h = '<div class="card">' + row('Fournisseur', inp('f_four', v.four, 'text', ' list="dl4" autocomplete="off"')) + dl('dl4', fourNames())
       + row('Type', seg('f_doc', [['facture', 'Facture'], ['bl', 'BL'], ['proforma', 'Proforma']], v.doc || 'facture'))
       + row('N° facture', inp('f_num', v.num)) + row('Date facture', inp('f_dfac', v.dfac, 'date'))
-      + row('Échéance <small id="f_echi"></small>', inp('f_ech', v.ech, 'date'))
+      + row('Échéance <small id="f_echi"></small>', inp('f_ech', v.ech, 'date', ' readonly style="background:#f1f1f1"'))
       + row('Montant HT', inp('f_ht', v.ht, 'text', ' inputmode="decimal"')) + row('TVA %', inp('f_tva', v.tva, 'text', ' inputmode="decimal"'))
       + row('Montant TTC', inp('f_ttc', v.ttc, 'text', ' inputmode="decimal"')) + row('Notes', '<textarea id="f_note">' + esc(v.note || '') + '</textarea>', 'col') + photoBox(r) + '</div><div id="f_w"></div>';
     h += '<div class="save"><button id="sv">Enregistrer</button></div>';
     $('app').innerHTML = h;
     bindSeg('f_doc');
-    var echMan = !!v.ech, ttcMan = isNew ? false : true;
-    function echAuto() { var c = calcEch($('f_four').value.trim(), $('f_dfac').value); if (!echMan) $('f_ech').value = c; $('f_echi').textContent = c ? 'auto : ' + frd(c) : ''; }
+    var echMan = false, ttcMan = isNew ? false : true;
+    function echAuto() { var c = calcEch($('f_four').value.trim(), $('f_dfac').value); if (!echMan) $('f_ech').value = c; $('f_echi').textContent = c ? '(délai du fournisseur)' : ''; }
     function ttcAuto() { var ht = num($('f_ht').value), tva = num($('f_tva').value); if (!ttcMan && !isNaN(ht)) $('f_ttc').value = String(r2(ht * (1 + (isNaN(tva) ? 0 : tva) / 100))).replace('.', ','); }
     $('f_four').oninput = echAuto; $('f_four').addEventListener('change', function () { var m = matchFour(this.value); if (m !== this.value) { this.value = m; echAuto(); } }); $('f_dfac').oninput = echAuto; $('f_ech').oninput = function () { echMan = !!this.value; };
     $('f_ht').oninput = ttcAuto; $('f_tva').oninput = ttcAuto; $('f_ttc').oninput = function () { ttcMan = !!this.value; };
@@ -488,13 +493,13 @@
       if (d.fournisseur) { var n = matchFour(d.fournisseur); $('f_four').value = n; }
       if (d.numero) $('f_num').value = d.numero;
       if (/^\d{4}-\d\d-\d\d$/.test(d.date_facture || '')) $('f_dfac').value = d.date_facture;
-      if (/^\d{4}-\d\d-\d\d$/.test(d.echeance_imprimee || '')) { $('f_ech').value = d.echeance_imprimee; echMan = true; }
+      
       if (d.ht) $('f_ht').value = d.ht; if (d.tva_taux) $('f_tva').value = d.tva_taux; if (d.ttc) { $('f_ttc').value = d.ttc; ttcMan = true; }
       if (/proforma/i.test(d.type_document || '')) bindSegSet('f_doc', 'proforma'); else if (/livraison|bl/i.test(d.type_document || '')) bindSegSet('f_doc', 'bl');
       echAuto(); chk();
     } });
     function collect() {
-      return { four: $('f_four').value.trim(), doc: segVal('f_doc'), num: $('f_num').value.trim(), dfac: $('f_dfac').value, ech: echMan ? $('f_ech').value : '', ht: $('f_ht').value.trim(), tva: $('f_tva').value.trim(), ttc: $('f_ttc').value.trim(), note: $('f_note').value.trim(), photo: PH.v };
+      return { four: $('f_four').value.trim(), doc: segVal('f_doc'), num: $('f_num').value.trim(), dfac: $('f_dfac').value, ech: calcEch(matchFour($('f_four').value.trim()), $('f_dfac').value), ht: $('f_ht').value.trim(), tva: $('f_tva').value.trim(), ttc: $('f_ttc').value.trim(), note: $('f_note').value.trim(), photo: PH.v };
     }
     function chk() { var w = facChecks(collect(), r ? r.id : ''); $('f_w').innerHTML = w.map(function (x) { return '<div class="warn">⚠️ ' + esc(x) + '</div>'; }).join(''); return w; }
     ['f_ht', 'f_tva', 'f_ttc', 'f_num', 'f_four'].forEach(function (i) { $(i).addEventListener('change', chk); });
@@ -593,6 +598,7 @@
       if (!o.nom) { alert('Nom manquant.'); return; }
       var old = v.nom, rr = r || { id: uid('F4'), type: 'four' }; rr.v = o; saveRec(rr);
       if (old && old !== o.nom) { all('fac').forEach(function (f) { if (f.v.four === old) { f.v.four = o.nom; saveRec(f); } }); all('pay').forEach(function (p) { if (p.v.four === old) { p.v.four = o.nom; saveRec(p); } }); }
+      echFix(o.nom);
       fourView(o.nom);
     };
   }
