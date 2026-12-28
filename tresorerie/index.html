@@ -517,6 +517,7 @@
   }
   function bindSegSet(id, val) { [].forEach.call(document.querySelectorAll('#' + id + ' button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === val); }); }
   function nrm4(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(ste|societe|sarl|sa|sas|maroc|morocco|distributions?|ets|etablissements?|s a r l)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function lev4(a, b) { var d = [], i, j; for (i = 0; i <= a.length; i++) d[i] = [i]; for (j = 0; j <= b.length; j++) d[0][j] = j; for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
   function acr4(s) { return nrm4(s).split(' ').filter(function (w) { return w && !/^(de|du|des|la|le|et|d|l)$/.test(w); }).map(function (w) { return w[0]; }).join(''); }
   // Toujours le nom court déjà enregistré (TBI, AFM...) : jamais un nouveau fournisseur au nom long.
   function matchFour(s) {
@@ -530,6 +531,8 @@
       if (par.some(function (x) { return x && (x === t || t.indexOf(x) >= 0 || x.indexOf(t) >= 0 || acr4(x) === a); })) return F[i].v.nom;
       if (acr4(F[i].v.nom).length >= 2 && acr4(F[i].v.nom) === a && a.length >= 2) return F[i].v.nom;
     }
+    var tc = t.replace(/ /g, '');
+    for (i = 0; i < F.length; i++) { var nc = nrm4(F[i].v.nom).replace(/ /g, ''); if (nc.length >= 6 && tc.length >= 6 && lev4(nc, tc) <= 2) return F[i].v.nom; }
     for (i = 0; i < F.length; i++) { n = nrm4(F[i].v.nom); var w = n.split(' ')[0]; if (w.length > 3 && (' ' + t + ' ').indexOf(' ' + w + ' ') >= 0) return F[i].v.nom; }
     return raw;
   }
@@ -549,7 +552,7 @@
       $('p_fac').innerHTML = '<option value="">— Avance (sans facture) —</option>' + F.map(function (f) { return '<option value="' + f.r.id + '"' + (f.r.id === v.fac ? ' selected' : '') + '>' + esc(f.v.num || '—') + ' · reste ' + fmt(f.rest + (p && p.v.fac === f.r.id ? n0(p.v.montant) : 0)) + '</option>'; }).join('');
     }
     facOpts();
-    $('p_four').onchange = function () { v.fac = ''; facOpts(); chk(); };
+    $('p_four').onchange = function () { this.value = matchFour(this.value); v.fac = ''; facOpts(); chk(); };
     $('p_fac').onchange = function () { v.fac = this.value; var f = facs().filter(function (x) { return x.r.id === v.fac; })[0]; if (f && !$('p_m').value) $('p_m').value = String(f.rest).replace('.', ','); chk(); };
     function collect() { var fid = $('p_fac').value, f = fid ? byId(fid) : null; return { four: matchFour($('p_four').value.trim()), date: $('p_date').value, montant: $('p_m').value.trim(), fac: fid, facnum: f ? f.v.num : '', mode: $('p_mode').value, ref: $('p_ref').value.trim(), note: $('p_note').value.trim(), photo: PH.v }; }
     function chk() {
@@ -566,9 +569,10 @@
       if (/^\d{4}-\d\d-\d\d$/.test(d.date || '')) $('p_date').value = d.date;
       $('p_mode').value = 'Virement';
       if (d.motif) {
-        var four = $('p_four').value.trim(), m = String(d.motif).toUpperCase().replace(/\s/g, '');
-        var f = facs().filter(function (x) { return x.v.four === four && x.v.num && m.indexOf(chqNorm(x.v.num)) >= 0; })[0];
-        if (f) { v.fac = f.r.id; facOpts(); }
+        var four = $('p_four').value.trim(), m = String(d.motif).toUpperCase().replace(/\s/g, ''), md = m.replace(/\D/g, ' ');
+        var hit = function (x) { var nd = String(x.v.num || '').replace(/\D/g, ''); return x.v.num && (m.indexOf(chqNorm(x.v.num)) >= 0 || (nd.length >= 4 && (' ' + md.replace(/ +/g, ' ') + ' ').replace(/ /g, '').indexOf(nd) >= 0 && md.replace(/ +/g, '').indexOf(nd) >= 0)); };
+        var f = facs().filter(function (x) { return x.v.four === four && hit(x); })[0] || facs().filter(function (x) { return x.rest > 0.005 && hit(x); })[0];
+        if (f) { if (f.v.four !== four) { $('p_four').value = f.v.four; } v.fac = f.r.id; facOpts(); }
         if (!$('p_note').value) $('p_note').value = 'Motif : ' + d.motif;
       }
       PH.lettres = d.montant_lettres || null; chk();
@@ -577,7 +581,8 @@
       var c = collect();
       if (!c.four) { alert('Choisissez le fournisseur.'); return; }
       if (!(n0(c.montant) > 0)) { alert('Montant manquant.'); return; }
-      var w = chk(); if (w.length && !confirm(w.join('\n') + '\n\nEnregistrer quand même ?')) return;
+      var w = chk(); if (w.some(function (x) { return /^Doublon/.test(x); })) { alert(w.filter(function (x) { return /^Doublon/.test(x); })[0] + '.\nCe paiement est déjà enregistré : ouvrez-le dans « Payés » pour le corriger.'); return; }
+      if (w.length && !confirm(w.join('\n') + '\n\nEnregistrer quand même ?')) return;
       var rr = p || { id: uid('PA'), type: 'pay' }; rr.v = c; saveRec(rr);
       if (c.fac) facView(c.fac); else back();
     };
