@@ -207,7 +207,7 @@
   }
 
   // ---------- Fournisseurs : calculs ----------
-  function fourOf(nom) { return all('four').filter(function (f) { return f.v.nom === nom; })[0]; }
+  function fourOf(nom) { var t = nrm4(nom); return all('four').filter(function (f) { return f.v.nom === nom; })[0] || all('four').filter(function (f) { return nrm4(f.v.nom) === t; })[0]; }
   function calcEch(nom, dfac) {
     if (!dfac) return '';
     var f = fourOf(nom), v = f ? f.v : { delai: 2, unite: 'mois' }, n = n0(v.delai);
@@ -481,7 +481,7 @@
     var echMan = !!v.ech, ttcMan = isNew ? false : true;
     function echAuto() { var c = calcEch($('f_four').value.trim(), $('f_dfac').value); if (!echMan) $('f_ech').value = c; $('f_echi').textContent = c ? 'auto : ' + frd(c) : ''; }
     function ttcAuto() { var ht = num($('f_ht').value), tva = num($('f_tva').value); if (!ttcMan && !isNaN(ht)) $('f_ttc').value = String(r2(ht * (1 + (isNaN(tva) ? 0 : tva) / 100))).replace('.', ','); }
-    $('f_four').oninput = echAuto; $('f_dfac').oninput = echAuto; $('f_ech').oninput = function () { echMan = !!this.value; };
+    $('f_four').oninput = echAuto; $('f_four').addEventListener('change', function () { var m = matchFour(this.value); if (m !== this.value) { this.value = m; echAuto(); } }); $('f_dfac').oninput = echAuto; $('f_ech').oninput = function () { echMan = !!this.value; };
     $('f_ht').oninput = ttcAuto; $('f_tva').oninput = ttcAuto; $('f_ttc').oninput = function () { ttcMan = !!this.value; };
     echAuto();
     bindPhoto(r, { kind: 'fac', fill: function (d) {
@@ -500,6 +500,7 @@
     ['f_ht', 'f_tva', 'f_ttc', 'f_num', 'f_four'].forEach(function (i) { $(i).addEventListener('change', chk); });
     $('sv').onclick = function () {
       var o = collect();
+      o.four = matchFour(o.four); if ($('f_four')) $('f_four').value = o.four;
       if (!o.four) { alert('Choisissez le fournisseur.'); return; }
       if (isNaN(num(o.ttc))) { alert('Montant TTC manquant.'); return; }
       var w = chk(); if (w.length && !confirm(w.join('\n') + '\n\nEnregistrer quand même ?')) return;
@@ -510,10 +511,22 @@
     };
   }
   function bindSegSet(id, val) { [].forEach.call(document.querySelectorAll('#' + id + ' button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === val); }); }
+  function nrm4(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(ste|societe|sarl|sa|sas|maroc|morocco|distributions?|ets|etablissements?|s a r l)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function acr4(s) { return nrm4(s).split(' ').filter(function (w) { return w && !/^(de|du|des|la|le|et|d|l)$/.test(w); }).map(function (w) { return w[0]; }).join(''); }
+  // Toujours le nom court déjà enregistré (TBI, AFM...) : jamais un nouveau fournisseur au nom long.
   function matchFour(s) {
-    var t = String(s).toLowerCase(), L = fourNames();
-    for (var i = 0; i < L.length; i++) { var w = L[i].toLowerCase().split(/[\s(·]+/)[0]; if (w.length > 2 && t.indexOf(w) >= 0) return L[i]; }
-    return s;
+    var raw = String(s || '').trim(); if (!raw) return raw;
+    var t = nrm4(raw), a = acr4(raw), F = all('four'), i, n, k, par;
+    for (i = 0; i < F.length; i++) if (nrm4(F[i].v.nom) === t) return F[i].v.nom;
+    for (i = 0; i < F.length; i++) {
+      n = nrm4(F[i].v.nom); k = n.replace(/ /g, '');
+      par = ((String(F[i].v.produit || '') + ' ' + String(F[i].v.note || '')).match(/\(([^)]+)\)/g) || []).map(function (x) { return nrm4(x); });
+      if (k.length >= 2 && k.length <= 5 && (a === k || a.indexOf(k) === 0 || t.replace(/ /g, '') === k)) return F[i].v.nom;
+      if (par.some(function (x) { return x && (x === t || t.indexOf(x) >= 0 || x.indexOf(t) >= 0 || acr4(x) === a); })) return F[i].v.nom;
+      if (acr4(F[i].v.nom).length >= 2 && acr4(F[i].v.nom) === a && a.length >= 2) return F[i].v.nom;
+    }
+    for (i = 0; i < F.length; i++) { n = nrm4(F[i].v.nom); var w = n.split(' ')[0]; if (w.length > 3 && (' ' + t + ' ').indexOf(' ' + w + ' ') >= 0) return F[i].v.nom; }
+    return raw;
   }
   function payForm(p, o) {
     o = o || {};
@@ -533,7 +546,7 @@
     facOpts();
     $('p_four').onchange = function () { v.fac = ''; facOpts(); chk(); };
     $('p_fac').onchange = function () { v.fac = this.value; var f = facs().filter(function (x) { return x.r.id === v.fac; })[0]; if (f && !$('p_m').value) $('p_m').value = String(f.rest).replace('.', ','); chk(); };
-    function collect() { var fid = $('p_fac').value, f = fid ? byId(fid) : null; return { four: $('p_four').value.trim(), date: $('p_date').value, montant: $('p_m').value.trim(), fac: fid, facnum: f ? f.v.num : '', mode: $('p_mode').value, ref: $('p_ref').value.trim(), note: $('p_note').value.trim(), photo: PH.v }; }
+    function collect() { var fid = $('p_fac').value, f = fid ? byId(fid) : null; return { four: matchFour($('p_four').value.trim()), date: $('p_date').value, montant: $('p_m').value.trim(), fac: fid, facnum: f ? f.v.num : '', mode: $('p_mode').value, ref: $('p_ref').value.trim(), note: $('p_note').value.trim(), photo: PH.v }; }
     function chk() {
       var c = collect(), w = [];
       if (c.ref && !/en ligne/i.test(c.ref) && all('pay').some(function (x) { return (!p || x.id !== p.id) && chqNorm(x.v.ref) === chqNorm(c.ref); })) w.push('Doublon : le n° ' + c.ref + ' est déjà saisi');
