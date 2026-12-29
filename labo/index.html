@@ -149,10 +149,17 @@
       { k: 'tpasto', l: 'T° pasto', t: 'num' }, { k: 'teau', l: 'T° eau chaude', t: 'num' },
       { s: '3 · Ensemencement' },
       { k: 'ferment', l: 'Ferment', t: 'txt' }, { k: 'tferm', l: 'T° fermentation', t: 'num' }, { k: 'dferm', l: 'Début fermentation', t: 'time' },
-      { s: 'Produit fini' },
+      { s: 'Produit fini 1' },
+      { k: 'arome', l: 'Arôme', t: 'sel', o: AROMES, other: true },
       { k: 'texture', l: 'Texture', t: 'chk' }, { k: 'aspect', l: 'Aspect', t: 'chk' }, { k: 'gout', l: 'Goût', t: 'chk' },
       { k: 'cuve', l: 'Cuve N°', t: 'txt' }, { k: 'dlc', l: 'DLC', t: 'date' }, { k: 'ac', l: 'AC', u: '°D', t: 'num' }, { k: 'ph', l: 'pH', t: 'num' },
-      { k: 'sens', l: 'Remarque', t: 'area' }] },
+      { k: 'sens', l: 'Remarque', t: 'area' },
+      { s: 'Produit fini 2 (même lot de lait, si 2 produits)' },
+      { k: 'produit2', l: 'Produit (vide = même produit)', t: 'sel', o: PRODS, other: true },
+      { k: 'arome2', l: 'Arôme', t: 'sel', o: AROMES, other: true },
+      { k: 'texture2', l: 'Texture', t: 'chk' }, { k: 'aspect2', l: 'Aspect', t: 'chk' }, { k: 'gout2', l: 'Goût', t: 'chk' },
+      { k: 'cuve2', l: 'Cuve N°', t: 'txt' }, { k: 'dlc2', l: 'DLC', t: 'date' }, { k: 'ac2', l: 'AC', u: '°D', t: 'num', lk: 'ac', pk: 'produit2' }, { k: 'ph2', l: 'pH', t: 'num', lk: 'ph', pk: 'produit2' },
+      { k: 'sens2', l: 'Remarque', t: 'area' }] },
     { k: 'accord', ic: '✅', t: 'Accord conditionnement', main: 'produit', f: [
       { k: 'produit', l: 'Produit', t: 'sel', o: PRODS, other: true, req: 1 },
       { k: 'arome', l: 'Arôme', t: 'sel', o: AROMES, other: true },
@@ -216,7 +223,7 @@
     if (fd.t === 'on') return v === 'Non';
     if (fd.t === 'num') {
       var n = num(v); if (isNaN(n)) return false;
-      var l = limFor(form, fd.k, rec && rec.produit);
+      var l = limFor(form, fd.lk || fd.k, rec && ((fd.pk && rec[fd.pk]) || rec.produit));
       if (!l) return false;
       if (l.min !== '' && l.min != null && n < Number(l.min)) return true;
       if (l.max !== '' && l.max != null && n > Number(l.max)) return true;
@@ -340,7 +347,7 @@
         if (q && q.split(/\s+/).some(function (w) { return txt.indexOf(w) < 0; })) return;
         if (r.date !== last) { out += '<div class="sec">' + frd(r.date) + '</div>'; last = r.date; }
         var cls = recBad(r) ? ' r' : (r.type === 'nc' && r.v.statut !== 'Clôturée' ? ' o' : '');
-        out += '<div class="item' + cls + '" data-id="' + esc(r.id) + '"><div class="t">' + (k ? '' : G.ic + ' ') + esc(r.v[G.main] || G.t) + (r.v.arome ? ' · ' + esc(r.v.arome) : '') + '<span>' + esc(r.v.heure || r.ts || '') + '</span></div>'
+        out += '<div class="item' + cls + '" data-id="' + esc(r.id) + '"><div class="t">' + (k ? '' : G.ic + ' ') + esc(r.v[G.main] || G.t) + (r.v.arome ? ' · ' + esc(r.v.arome) : '') + (r.v.arome2 || r.v.produit2 ? ' + ' + esc([r.v.produit2, r.v.arome2].filter(Boolean).join(' ')) : '') + '<span>' + esc(r.v.heure || r.ts || '') + '</span></div>'
           + '<div class="v">' + summary(r) + '</div>' + (r.pend ? '<div class="pend">⏳ pas encore envoyé</div>' : '') + '</div>';
       });
       $('lst').innerHTML = out || '<div class="muted">Aucune fiche.</div>';
@@ -425,7 +432,7 @@
         if (!fd.k) return; var el = $('f_' + fd.k);
         if (fd.t === 'num') {
           el.classList.toggle('bad', isBad(k, fd, o[fd.k], o));
-          var l = limFor(k, fd.k, o.produit), s = $('lim_' + fd.k);
+          var l = limFor(k, fd.lk || fd.k, (fd.pk && o[fd.pk]) || o.produit), s = $('lim_' + fd.k);
           if (s) s.textContent = l ? '  (' + (l.min !== '' && l.min != null ? l.min : '…') + ' – ' + (l.max !== '' && l.max != null ? l.max : '…') + ')' : '';
         }
       });
