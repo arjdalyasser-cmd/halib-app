@@ -1,6 +1,6 @@
 /* Halib Compta : garde l'application sur le téléphone pour qu'elle s'ouvre sans internet. */
-var V = 'hc-v62';
-var FILES = ['./', 'index.html', 'chargement.html', 'offline.js', 'shell.js', 'shell.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+var V = 'hc-v63';
+var FILES = ['./', 'index.html', 'chargement.html', 'logo-raouaa.png', 'offline.js', 'shell.js', 'shell.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'usine/', 'usine/manifest.webmanifest', 'usine/icon-192.png', 'usine/icon-512.png',
   'bureau/', 'bureau/manifest.webmanifest', 'bureau/icon-192.png', 'bureau/icon-512.png',
   'recap/', 'recap/manifest.webmanifest', 'recap/icon-192.png', 'recap/icon-512.png',
