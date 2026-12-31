@@ -7,7 +7,7 @@
   var LS = window.localStorage, CFG = window.HG_CONFIG, KIND = CFG.bureau ? 'b' : 'n';
   var KEYNAME = CFG.bureau ? 'hb_key' : 'hc_key', QK = 'hg_q_' + KIND, EK = 'hg_err_' + KIND;
   function jget(k, d) { try { var v = LS.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-  function jset(k, v) { try { LS.setItem(k, JSON.stringify(v)); } catch (e) { pruneCache(); try { LS.setItem(k, JSON.stringify(v)); } catch (e2) {} } }
+  function jset(k, v) { try { LS.setItem(k, JSON.stringify(v)); return true; } catch (e) { pruneCache(); try { LS.setItem(k, JSON.stringify(v)); return true; } catch (e2) { return false; } } }
   function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2); }
   function $(id) { return document.getElementById(id); }
 
@@ -82,8 +82,9 @@
     if (fn === 'getInventaire') return {};
     return undefined;
   }
-  function read(fn, args) {
-    return call('run', { fn: fn, args: args }, 12000).then(function (r) { cset(fn, args, r); alias(fn, args, r); status(); return overlay(fn, args, r); }, function (e) {
+  function read(fn, args, again) {
+    var s = SEQ;
+    return call('run', { fn: fn, args: args }, 12000).then(function (r) { if (!again && (s !== SEQ || syncing)) return (syncing || Promise.resolve()).catch(function () {}).then(function () { return read(fn, args, 1); }); cset(fn, args, r); alias(fn, args, r); status(); return overlay(fn, args, r); }, function (e) {
       status();
       if (e.server) { if (badKey(e)) askKey(e.message); throw e; }
       var c = offlineRead(fn, args);
@@ -132,7 +133,7 @@
       Object.keys(f.dep || {}).forEach(function (k) { var m = num(f.dep[k]); if (m > 0) { dep[k] = r2(m); t += m; } });
       L = L.filter(function (x) { return x.secteur !== f.secteur; });
       var v = r2(e + b);
-      L.push({ secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: r2(e), banque: r2(b), ventes: v, credit: r2(num(f.credit)), creditPaye: r2(num(f.creditPaye)), dep: dep, depTot: r2(t), note: String(f.note || ''), par: String(f.par || ''), commission: (v > 4000 && ['Mostafa', 'Rachid', 'Laayoune', 'Jawad-Oujda', 'Mohamadin', 'Madariss'].indexOf(String(f.secteur)) < 0) ? r2(v * 0.015) : 0 });
+      L.push({ secteur: f.secteur, vendeur: e + b > 0 ? String(f.vendeur || '').trim() : '', especes: r2(e), banque: r2(b), ventes: v, credit: r2(num(f.credit)), creditPaye: r2(num(f.creditPaye)), dep: dep, depTot: r2(t), note: String(f.note || ''), par: String(f.par || ''), commission: (v > 4000 && ['Mostafa', 'Rachid', 'Jawad-Oujda', 'Mohamadin', 'Madariss', 'Berkane', 'Youssef-Merzouki', 'Jami3a-Oujda'].indexOf(String(f.secteur)) < 0) ? r2(v * 0.015) : 0 });
       return L.sort(function (x, y) { return x.secteur < y.secteur ? -1 : 1; });
     },
     deleteSecteurJour: function (L, a) { return L.filter(function (x) { return x.secteur !== a[1]; }); },
@@ -186,19 +187,22 @@
 
   // ---------- saisies en attente ----------
   function queue() { return jget(QK, []); }
-  var syncing = null;
+  var syncing = null, SEQ = 0; // SEQ : une lecture demandée avant un envoi est trop vieille
   function write(fn, args) {
     if (CHECK[fn]) CHECK[fn](args[0] || {});
     if (NID[fn] && args[0] && typeof args[0] === 'object' && !args[0].id && !args[0].nid) args[0].nid = NID[fn] + hex8();
     var m = WRITES[fn](args), before;
     if (m) { before = cget(m[0], m[1]); if (before === undefined && !/^list/.test(m[0])) before = []; }
+    // argent d'un secteur : ce que le téléphone affichait, pour que le serveur garde ce qui a été saisi ailleurs entre-temps
+    if (fn === 'saveSecteurJour' && args[0] && Array.isArray(before)) args[0].base = pendingOn(m[0], m[1], JSON.parse(JSON.stringify(before))).filter(function (x) { return x.secteur === args[0].secteur; })[0] || {};
     var op = { op: uid(), fn: fn, args: args, t: Date.now() };
-    var q = queue(); q.push(op); jset(QK, q); status();
+    var q = queue(); q.push(op); if (!jset(QK, q)) throw new Error('Mémoire du téléphone pleine : libérez de la place puis réessayez · ذاكرة الهاتف ممتلئة'); status();
     if (!ONLINE || navigator.onLine === false) toast('📱 Enregistré sur le téléphone · محفوظ في الهاتف — envoi dès que internet revient');
     setTimeout(function () { sync().catch(function () {}); }, 0);
     if (!m) return Promise.resolve((args[0] && args[0].lignes) ? args[0].lignes.length : 0);
     return Promise.resolve(pendingOn(m[0], m[1], JSON.parse(JSON.stringify(before || []))));
   }
+  var MT = null;
   function sync() {
     if (syncing) return syncing;
     var q = queue(); if (!q.length || !key()) { status(); return Promise.resolve(); }
@@ -207,7 +211,7 @@
       var done = {}, errs = jget(EK, []), retry = false;
       (r.done || []).forEach(function (d) {
         // occupé / verrou / délai : on garde l'envoi pour réessayer, rien n'est perdu
-        if (!d.ok && /verrou|lock|occup|busy|timed? ?out|délai|trop de|too many|Service/i.test(String(d.error || ''))) { var qq = jget(QK, []), it = qq.filter(function (x) { return x.op === d.op; })[0]; if (it && (it.tries = (it.tries || 0) + 1) <= 6) { jset(QK, qq); retry = true; return; } }
+        if (!d.ok && (d.retry || /verrou|lock|occup|busy|timed? ?out|délai|trop de|too many|service/i.test(String(d.error || '')))) { var qq = jget(QK, []), it = qq.filter(function (x) { return x.op === d.op; })[0]; if (it) { it.tries = (it.tries || 0) + 1; jset(QK, qq); retry = true; return; } }
         done[d.op] = 1;
         var o = batch.filter(function (b) { return b.op === d.op; })[0] || {};
         if (!d.ok) { errs.push({ fn: o.fn, error: d.error, t: o.t }); toast('⚠ ' + (LABEL[o.fn] || o.fn) + ' : ' + d.error); }
@@ -215,7 +219,8 @@
       });
       jset(EK, errs.slice(-10));
       jset(QK, queue().filter(function (o) { return !done[o.op]; }));
-      syncing = null; status();
+      SEQ++; syncing = null; status();
+      if (r.attente > 0) { clearTimeout(MT); MT = setTimeout(function () { call('maj', {}, 60000).catch(function () {}); }, r.attente * 1000 + 2000); }
       if (retry) { setTimeout(sync, 20000); return; }
       if (queue().length) return sync();
     }, function (e) { syncing = null; status(); if (badKey(e)) askKey(e.message); throw e; });
@@ -237,7 +242,7 @@
         if (name === 'withUserObject') return function () { return R(s, f); };
         return function () {
           var args = JSON.parse(JSON.stringify([].slice.call(arguments)));
-          var p = READS[name] ? read(name, args) : WRITES[name] ? write(name, args) : Promise.reject(new Error('Action inconnue : ' + String(name)));
+          var p; try { p = READS[name] ? read(name, args) : WRITES[name] ? write(name, args) : Promise.reject(new Error('Action inconnue : ' + String(name))); } catch (e) { p = Promise.reject(e); }
           p.then(function (r) { if (s) s(r === undefined ? r : win.JSON.parse(JSON.stringify(r))); },
             function (e) { if (f) f(new win.Error(e && e.message || String(e))); else console.error(e); });
         };

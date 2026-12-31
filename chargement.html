@@ -103,7 +103,7 @@
   /* impression dans la même page (marche aussi sans internet) */
   #printv{display:none}
   body.printing>header,body.printing>#app,body.printing>#bar,body.printing>#syncerr{display:none!important}
-  body.printing{padding-bottom:0;background:#fff}
+  body.printing{padding-bottom:0!important;background:#fff}
   body.printing #printv{display:block}
 </style>
 </head>
@@ -125,16 +125,23 @@ function $(id){ return document.getElementById(id); }
 // Secteurs chargés le soir pour le lendemain : après CUT heures, le bon est daté du jour suivant
 var NUIT=['Benazou','Mohamed-Bouarfa','Ilyas','Figuig','Tandrara','Outat','Missour','Tandit'], CUT=12;
 function nextDay(s){ var p=String(s).split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]+1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+var AUTOD=false; // DATE passée à demain toute seule après un bon du soir (ne vaut pas pour le bon suivant)
 var MANDATE=false, MANDATE_T=0; // date choisie à la main (sinon la date suit l'horloge du téléphone)
 // une date choisie à la main n'est gardée que 2 heures (sinon l'appli restée ouverte met les bons du soir sur un vieux jour)
 function manOk(){ if(MANDATE && Date.now()-MANDATE_T>2*3600*1000){ MANDATE=false; } return MANDATE; }
-function bonDate(){ if(!S.edit && NUIT.indexOf(S.sec)>=0 && !manOk()) return new Date().getHours()>=CUT ? nextDay(today()) : today(); return DATE; }
+function bonDate(){ if(!S.edit && NUIT.indexOf(S.sec)>=0 && !manOk()) return new Date().getHours()>=CUT ? nextDay(today()) : today(); return (AUTOD && !S.edit && !manOk()) ? today() : DATE; }
 // Application restée ouverte depuis hier : revenir à la date du jour
-function freshDate(){ if(manOk() || !DATE || DATE>=today()) return; DATE=today(); if($('date') && $('list')){ $('date').value=DATE; reload(); } }
+// (seulement sur l'écran d'accueil : pendant une saisie d'argent ou de retour, la date ne bouge pas)
+function freshDate(){ if(!$('date') || !$('list') || manOk() || !DATE || DATE>=today()) return; DATE=today(); AUTOD=false; $('date').value=DATE; reload(); }
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) freshDate(); });
 setInterval(freshDate,60000);
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function num(v){ var t=String(v==null?'':v).replace(/[\u0660-\u0669]/g,function(c){ return c.charCodeAt(0)-0x660; }).replace(/[\u06F0-\u06F9]/g,function(c){ return c.charCodeAt(0)-0x6F0; }).replace(/[,\u066B\u060C]/g,'.').replace(/[\s\u066C]/g,''); return parseFloat(t); }
+// Montants en DH : « 4.500 » ou « 4 500 » = quatre mille cinq cents (un montant n'a jamais 3 chiffres après la virgule)
+function numDH(v){ var t=String(v==null?'':v).replace(/[\s\u066C]/g,'').replace(/[\u0660-\u0669]/g,function(c){ return c.charCodeAt(0)-0x660; }).replace(/[\u06F0-\u06F9]/g,function(c){ return c.charCodeAt(0)-0x6F0; }).replace(/[\u066B\u060C]/g,',');
+  var m=/^([1-9]\d{0,2}(?:[.,]\d{3})+)(?:[.,](\d{1,2}))?$/.exec(t); return m ? parseFloat(m[1].replace(/[.,]/g,'')+'.'+(m[2]||0)) : num(t); }
+// caisses : nombres entiers seulement
+function demiCaisse(){ return Object.keys(Q).some(function(k){ return /^(c\d+|rc\d+|rpc|rgc)$/.test(k) && Q[k]%1!==0; }) ? 'Caisses : écrire un nombre entier, le reste dans unités · عدد الصناديق بدون فاصلة' : ''; }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
 function store(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 function load(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
@@ -164,7 +171,7 @@ function isTmp(id){ return HC.isTmp(id); }
 function refOf(id){ return String(id).replace('TMP-',''); }
 function idTxt(id){ return HC.num(id) || 'N° en attente · réf. '+refOf(id); }
 function editBon(b){
-  Q={}; S={sec:b.secteur,vend:b.vendeur||'',edit:b.id,retour:b.retour};
+  Q={}; S={sec:b.secteur,vend:b.vendeur||'',edit:b.id,retour:b.retour,orig:b.lignes};
   var vu={}; // une ligne en double ne doit pas doubler la quantité
   b.lignes.forEach(function(x){ if(vu[x.produit]) return; vu[x.produit]=1; var j=-1; C.forEach(function(p,i){ if(p.nom===x.produit) j=i; });
     if(j<0 && /^Jus 450 g/.test(x.produit)) C.forEach(function(p,i){ if(p.nom.indexOf('Jus 450 g ·')===0) j=i; });
@@ -186,7 +193,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){
   var k=e.target.getAttribute && e.target.getAttribute('data-k'); if(!k) return;
-  Q[k]=Math.max(0,num(e.target.value)||0); pcs(k); if(ONCALC) ONCALC();
+  Q[k]=Math.max(0,(/^(esp|ban|crd|crp|d\d+)$/.test(k)?numDH:num)(e.target.value)||0); pcs(k); if(ONCALC) ONCALC();
 });
 
 function pcs(k){ var e=$('pc_'+k), i=document.querySelector('[data-k="'+k+'"][data-f]'); if(e&&i){ var f=+i.getAttribute('data-f'); e.textContent=Q[k]?'= '+Math.round(Q[k]*f)+' p':''; } }
@@ -220,11 +227,12 @@ function home(){
     '<div><label>Votre nom · الاسم</label><input class="f" type="text" id="par" autocomplete="off"></div></div></div>'+
     '<div style="margin:10px 12px"><button class="big" id="new">☀️ Nouveau chargement · شحن جديد</button></div>'+
     '<div class="stepl" style="padding-top:8px">Bons du jour · وصولات اليوم</div><div id="list"></div>';
+  var vieux=!manOk() && DATE<today(); if(vieux){ DATE=today(); AUTOD=false; }
   $('date').value=DATE; $('par').value=PAR;
-  $('date').onchange=function(){ DATE=$('date').value; MANDATE=(DATE!==today()&&DATE!==nextDay(today())); MANDATE_T=Date.now(); reload(); };
+  $('date').onchange=function(){ DATE=$('date').value; AUTOD=false; MANDATE=(DATE!==today()&&DATE!==nextDay(today())); MANDATE_T=Date.now(); reload(); };
   $('par').oninput=function(){ PAR=$('par').value.trim(); store('par',PAR); };
   $('new').onclick=function(){ if(!needName()) return; Q={}; S={sec:'',vend:'',edit:null}; stepSec(); };
-  bar(null); render(BONS);
+  bar(null); if(vieux) reload(); else render(BONS);
 }
 function needName(){
   PAR=$('par')?$('par').value.trim():PAR;
@@ -238,7 +246,7 @@ function render(l){
   var box=$('list'); if(!box) return; box.innerHTML='';
   l.forEach(function(b){
     var ecole=b.secteur==='Madariss', m=manqN(b), st=(!b.retour&&!ecole)?'wait':(m&&(m.p||m.g)?'bad':(!b.argent&&!sansArg(b.secteur)?'money':'ok'));
-    var lab=!b.retour?'🌙 Retour à saisir · في انتظار الرجوع':(st==='bad'?'⚠ Caisses manquantes : '+(m.p?m.p+' petites':'')+(m.p&&m.g?' + ':'')+(m.g?m.g+' grandes':''):(st==='money'?'💰 Argent à saisir · في انتظار المال':'✔ Tout est saisi · تم'));
+    var lab=(!b.retour&&!ecole)?'🌙 Retour à saisir · في انتظار الرجوع':(st==='bad'?'⚠ Caisses manquantes : '+(m.p?m.p+' petites':'')+(m.p&&m.g?' + ':'')+(m.g?m.g+' grandes':''):(st==='money'?'💰 Argent à saisir · في انتظار المال':'✔ Tout est saisi · تم'));
     var d=document.createElement('div'); d.className='bon '+st;
     d.innerHTML='<div class="h"></div><div class="s a"></div><div class="s b"></div><div class="s c"></div><span class="tag '+st+'"></span>'+
       (b.pending?'<div class="pend">⏳ Pas encore envoyé · لم يُرسل بعد</div>':'')+
@@ -321,7 +329,7 @@ function stepProd(){
   $('app').innerHTML=h;
   bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="nx">Vérifier · التالي →</button>');
   ONCALC=calc; calc();
-  $('nx').onclick=function(){ if(!lignes().length) return err('Mettre au moins une quantité · اكتب الكمية'); stepCheck(); };
+  $('nx').onclick=function(){ if(demiCaisse()) return err(demiCaisse()); if(!lignes().length) return err('Mettre au moins une quantité · اكتب الكمية'); stepCheck(); };
 }
 function calc(){
   var l=lignes(), t=tots(l);
@@ -339,12 +347,23 @@ function stepCheck(){
     '<table class="chk">'+l.map(function(x){ var n=nm(x.produit);
       return '<tr><td>'+esc(n.ar||n.fr)+(n.ar?'<div class="muted">'+esc(n.fr)+'</div>':'')+'</td><td class="n">'+x.cc+' c'+(x.saisi?' + '+x.saisi+' '+x.mu:'')+(x.g?'<div style="color:#15803d;font-weight:800">🎁 + '+[x.g.c?x.g.c+' c':'',x.g.u?(x.g.u/mode(x.produit).f)+' '+x.mu:''].filter(Boolean).join(' + ')+' gratuit · مجانا</div>':'')+'<div class="muted" style="font-weight:600">= '+x.t+' u</div></td></tr>'; }).join('')+
     '</table><div style="margin-top:12px;font-size:18px">📦 <b>'+t.PC+'</b> petites caisses'+(t.GC?' + <b>'+t.GC+'</b> grandes':'')+'</div>'+
-    (bonDate()!==DATE?'<div class="warn">📅 Chargement du soir : bon daté du '+frDate(bonDate())+' · للغد</div>':'')+
+    (bonDate()>today()?'<div class="warn">📅 Bon daté de demain : '+frDate(bonDate())+' · للغد</div>':bonDate()<today()?'<div class="warn">📅 Attention, bon daté du '+frDate(bonDate())+', pas d\'aujourd\'hui · ليس اليوم</div>':'')+avert(l)+
     (S.edit?'<div class="warn">✏️ Modification du bon '+esc(idTxt(S.edit))+(S.retour?' — le retour déjà saisi est gardé':'')+'</div>':'')+'</div>'+
     '<div style="margin:0 12px"><button class="big grey" id="ed">✏️ Modifier · تعديل</button></div>';
   $('ed').onclick=stepProd;
   bar('<div class="err" id="berr" style="display:none"></div><button class="big" id="sv">✔ Enregistrer · حفظ</button>');
   $('sv').onclick=save;
+}
+// Avertissements avant d'enregistrer (rien n'est bloqué)
+function avert(l){
+  var h='', w=function(t){ h+='<div class="warn">⚠ '+t+'</div>'; }, noms=function(a){ return a.map(function(n){ return esc(nm(n).ar||nm(n).fr); }).join('، '); };
+  if(!S.edit){ var deja=HC.list(bonDate()).filter(function(b){ return b.secteur===S.sec; });
+    if(deja.length) w('Il y a déjà '+(deja.length>1?deja.length+' bons':'un bon')+' pour ce secteur le '+frDate(bonDate())+' : '+deja.map(function(b){ return esc(idTxt(b.id)); }).join(', ')+' · يوجد وصل لهذا القطاع'); }
+  else if(S.retour){ var now={}, av={}, o=S.orig||[]; l.forEach(function(x){ now[x.produit]=1; }); o.forEach(function(x){ if(x.t>0) av[x.produit]=1; });
+    var perdu=o.filter(function(x){ return x.t>0 && !now[x.produit] && (x.rt||0)+(x.pt||0)>0; }).map(function(x){ return x.produit; }), plus=l.filter(function(x){ return !av[x.produit]; }).map(function(x){ return x.produit; });
+    if(perdu.length) w('Produit enlevé : son retour sera effacé · سيُحذف الرجوع : '+noms(perdu));
+    if(plus.length) w('Produit ajouté après le retour : compté tout vendu. Refaire « Retour » après · أعد إدخال الرجوع : '+noms(plus)); }
+  return h;
 }
 function save(){
   if(BUSY) return; BUSY=true;
@@ -352,7 +371,7 @@ function save(){
   var l=lignes(), bd=bonDate(); if(!S.edit && !manOk() && bd<today()) bd=today();
   store('ch_'+S.sec, JSON.stringify({vendeur:S.vend}));
   google.script.run.withSuccessHandler(function(r){
-    BUSY=false; BONS=r.bons; Q={}; buzz(); if(bd!==DATE) DATE=bd;
+    BUSY=false; BONS=r.bons; Q={}; buzz(); if(bd!==DATE){ DATE=bd; AUTOD=bd>today(); }
     var bon=null; BONS.forEach(function(x){ if(x.id===r.id) bon=x; });
     doneScreen([!HC.num(r.id)?(HC.online()?'Bon N° ⏳':'Bon gardé sur le téléphone'):(S.edit?'Bon modifié · ':'Bon N° ')+HC.num(r.id), secName(S.sec), '📦 '+tots(l).PC+' petites caisses'+(tots(l).GC?' + '+tots(l).GC+' grandes':'')], bon, null, !HC.online()&&(isTmp(r.id)||(bon&&bon.pending)));
     if(isTmp(r.id)) DONE={tmp:r.id,edit:S.edit};
@@ -404,7 +423,7 @@ function retStep1(){
   }
   bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="nx">Périmés · التالي →</button>');
   ONCALC=rcalc; rcalc();
-  $('nx').onclick=function(){ if(rcalc()) return; retStep2(); };
+  $('nx').onclick=function(){ if(rcalc()) return; if(demiCaisse()) return err(demiCaisse()); retStep2(); };
 }
 function retStep2(){
   var h=retHead(2,retStep1)+'<div class="sec">⚠ Périmés échangés chez les clients · الفاسد</div>'+
@@ -443,6 +462,7 @@ function retStep3(){
   $('sv').onclick=saveRet;
 }
 function manq(){ var mp=(Number(RET.psOut)||0)-(Q.rpc||0), mg=(Number(RET.gsOut)||0)-(Q.rgc||0);
+  if(mp<0||mg<0) return ' <span style="color:#b45309;font-weight:700">· ⚠ plus de caisses rentrées que sorties ('+(mp<0?'+'+(-mp)+' p':'')+(mp<0&&mg<0?', ':'')+(mg<0?'+'+(-mg)+' g':'')+') : vérifier · تحقق</span>'+((mp>0||mg>0)?' <span style="color:#dc2626;font-weight:700">· 📦 manquent '+(mp>0?mp+' p':mg+' g')+'</span>':'');
   return (mp>0||mg>0)?' <span style="color:#dc2626;font-weight:700">· 📦 manquent '+(mp>0?mp+' p':'')+(mp>0&&mg>0?' + ':'')+(mg>0?mg+' g':'')+'</span>':''; }
 function rlignes(){
   return RET.L.map(function(x,i){
@@ -461,6 +481,7 @@ function rcalc(){
 }
 function saveRet(){
   var l=rlignes(); for(var i=0;i<l.length;i++) if(l[i].bad) return err('⚠ Retour + périmé plus que le chargement : '+nm(l[i].produit).fr);
+  if(demiCaisse()) return err(demiCaisse());
   if(BUSY) return; BUSY=true;
   var b=$('sv'); b.disabled=true; b.textContent='Envoi… · جار الحفظ';
   var T=0,R=0,P=0; l.forEach(function(x){ T+=x.t; R+=x.rt; P+=x.pt; });
@@ -476,7 +497,8 @@ function saveRet(){
 var DEPAR={gasoil:'مازوط',repas:'الأكل','péage':'الطريق',peage:'الطريق','réparation':'إصلاح',reparation:'إصلاح',autre:'أخرى'};
 function depAr(t){ return DEPAR[String(t).toLowerCase()]||''; }
 var ARG=null;
-function openArg(b){
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function openArg(b,sans){
   ARG=b; Q={}; top0();
   var a=b.argent||{especes:0,banque:0,dep:{},note:''};
   Q.esp=a.especes||0; Q.ban=a.banque||0; Q.crd=a.credit||0; Q.crp=a.creditPaye||0; TYPES.forEach(function(t,i){ Q['d'+i]=(a.dep||{})[t]||0; });
@@ -495,6 +517,16 @@ function openArg(b){
   $('app').innerHTML=h; $('avend').value=b.vendeur||(b.argent&&b.argent.vendeur)||'';
   bar('<div class="err" id="berr" style="display:none"></div><div class="sum" id="sum"></div><button class="big" id="sv">✔ Enregistrer · حفظ</button>');
   ONCALC=acalc; acalc(); $('sv').onclick=saveArg;
+  if(!sans && HC.online()){ // argent peut-être saisi entre-temps dans l'onglet Secteurs : on relit la liste
+    var Q0=clone(Q); HC.fresh(DATE).then(function(L){
+      if(ARG!==b || !$('avend')) return;
+      var n=null; L.forEach(function(x){ if(x.secteur===b.secteur && x.argent) n=x.argent; });
+      if(!n || JSON.stringify(n)===JSON.stringify(b.argent)) return;
+      var tape=clone(Q), v=$('avend').value; b.argent=n; openArg(b,1);
+      Object.keys(tape).forEach(function(k){ if(tape[k]!==Q0[k]){ Q[k]=tape[k]; var i=document.querySelector('[data-k="'+k+'"]'); if(i) i.value=tape[k]||''; } });
+      if(v) $('avend').value=v; acalc(); err('Mis à jour : argent déjà saisi dans Secteurs · تم التحديث');
+    },function(){});
+  }
 }
 function acalc(){
   var v=(Q.esp||0)+(Q.ban||0), d=0; TYPES.forEach(function(t,i){ d+=Q['d'+i]||0; });
@@ -512,7 +544,7 @@ function saveArg(){
     var bon=null; r.forEach(function(x){ if(x.secteur===ARG.secteur && x.argent) bon=x; });
     doneScreen(['Argent · '+secName(ARG.secteur), 'Versé : '+fmt(v)+' DH', bon&&bon.argent?'Commission : '+fmt(bon.argent.commission)+' DH':''].filter(Boolean), null, null, !HC.online()&&bon&&bon.pending);
   }).withFailureHandler(function(e){ BUSY=false; b.disabled=false; b.textContent='✔ Enregistrer · حفظ'; err('Pas enregistré · لم يتم الحفظ'+(e&&e.message?' : '+e.message:'')); })
-  .saveArgentChargement({date:DATE,secteur:ARG.secteur,vendeur:vend,especes:Q.esp||0,banque:Q.ban||0,credit:Q.crd||0,creditPaye:Q.crp||0,dep:dep,note:(ARG.argent&&ARG.argent.note)||'',par:PAR});
+  .saveArgentChargement({date:DATE,base:ARG.argent||{},secteur:ARG.secteur,vendeur:vend,especes:Q.esp||0,banque:Q.ban||0,credit:Q.crd||0,creditPaye:Q.crp||0,dep:dep,note:(ARG.argent&&ARG.argent.note)||'',par:PAR});
 }
 
 // ---------- Impression : 1 exemplaire A4, sur 1 page (matin : chargement ; soir : bon complet) ----------
@@ -544,12 +576,12 @@ var PCSS=`
 #printv .blank{display:inline-block;min-width:60px;height:12px;border-bottom:1px dotted #000}
 #printv .sg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:12px}
 #printv .sg div{border:1px solid #888;border-radius:6px;height:62px;padding:4px 7px;font-size:10.5px;color:#444}
-@media print{#printv .pbar{display:none}@page{size:A4;margin:8mm}#printv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{body{padding:0!important}#printv .pbar{display:none}@page{size:A4;margin:8mm}#printv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media screen{#printv{overflow-x:hidden;background:#cbd5e1;min-height:100vh}#printv .pv{padding:8px 0}#printv .copy{background:#fff;padding:6mm 4mm;box-shadow:0 1px 4px rgba(0,0,0,.25)}}`;
 // Le bon tient toujours sur une page : lignes plus serrées s'il y a beaucoup de produits, puis réduction
 function fit(){ var H=281*96/25.4-6, c=document.querySelector('#printv .copy'); if(!c) return; c.style.zoom=1; c.style.padding='0';
   for(var d=0;d<4;d++){ c.classList.remove('d1','d2','d3'); if(d) c.classList.add('d'+d); if(c.offsetHeight<=H) break; }
-  var h=c.offsetHeight; if(h>H) c.style.zoom=(H/h).toFixed(3); c.style.padding=''; }
+  var h=c.offsetHeight; if(h>H) c.style.zoom=(H/h*.97).toFixed(3); c.style.padding=''; }
 function cell(v,show){ return '<td class="n">'+(show?v:'')+'</td>'; }
 function dh(v){ return fmt(v)+' DH'; }
 function kv(k,v){ return '<tr><td>'+k+'</td><td class="v">'+v+'</td></tr>'; }
