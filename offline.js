@@ -5,7 +5,16 @@
   var API = 'https://script.google.com/macros/s/AKfycbxvNyFAt-V9lImP3qAyIxPH-OBnoNr-AsniGS6N33ZDqCbfX4o7O3NFWm70kCCdovepFA/exec';
   var LS = window.localStorage;
   function jget(k, d) { try { var v = LS.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-  function jset(k, v) { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function jset(k, v) {
+    var s = JSON.stringify(v);
+    try { LS.setItem(k, s); return true; } catch (e) {}
+    libere(); try { LS.setItem(k, s); return true; } catch (e) { return false; }
+  }
+  // mémoire du téléphone pleine : enlève les anciennes copies de lecture (jamais les saisies en attente)
+  function libere() {
+    var lim = new Date(); lim.setDate(lim.getDate() - 2); var ls = lim.toISOString().slice(0, 10);
+    for (var i = LS.length - 1; i >= 0; i--) { var k = LS.key(i) || '', d = (k.match(/\d{4}-\d{2}-\d{2}/) || [])[0]; if (/^(hc_srv_|hg_c_)/.test(k) && d && d < ls && d !== window.DATE) LS.removeItem(k); }
+  }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2); }
 
@@ -34,7 +43,9 @@
 
   // ---------- file d'attente ----------
   function queue() { return jget('hc_q', []); }
-  function push(op) { var q = queue(); q.push(op); jset('hc_q', q); status(); }
+  function push(op) { var q = queue(); q.push(op); if (!jset('hc_q', q)) throw new Error('Mémoire du téléphone pleine : libérez de la place puis réessayez · ذاكرة الهاتف ممتلئة'); status(); }
+  // erreurs passagères du serveur (occupé, verrou, délai) : l'envoi reste dans la file jusqu'à ce qu'il passe
+  function passager(d) { return !d.ok && (d.retry || /verrou|lock|occup|busy|timed? ?out|délai|trop de|too many|service/i.test(String(d.error || ''))); }
   function idmap() { return jget('hc_map', {}); }
   function real(id) { var m = idmap(); return m[id] || id; }
 
@@ -45,18 +56,23 @@
     var L = jget('hc_srv_' + date, null);
     if (L === null && ONLINE && navigator.onLine !== false) return ''; // liste du jour pas encore reçue : le serveur donnera le numéro
     var pre = 'BC-' + date.slice(2).replace(/-/g, '') + '-', c = jget('hc_num', {}), n = Number(c[date]) || 0;
-    (L || []).forEach(function (b) { var s = String(b.id); if (s.indexOf(pre) === 0) n = Math.max(n, Number(s.slice(pre.length)) || 0); });
+    var vu = function (id) { var s = String(id || ''); if (s.indexOf(pre) === 0) n = Math.max(n, Number(s.slice(pre.length)) || 0); };
+    // un bon déplacé à un autre jour garde son numéro : on regarde toutes les listes du téléphone, pas seulement celle du jour
+    for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf('hc_srv_') === 0) (jget(k, []) || []).forEach(function (b) { vu(b.id); }); }
+    queue().forEach(function (o) { if (o.arg) vu(o.arg.num); });
     n++; c[date] = n;
     var ks = Object.keys(c).sort(); while (ks.length > 20) delete c[ks.shift()];
     jset('hc_num', c);
     return pre + (n < 10 ? '0' : '') + n;
   }
+  // numéros déjà utilisés dans le Google Sheet, donnés par le serveur
+  function nums(o) { if (!o) return; var c = jget('hc_num', {}); Object.keys(o).forEach(function (d) { c[d] = Math.max(Number(c[d]) || 0, Number(o[d]) || 0); }); jset('hc_num', c); }
   function numOf(id) { id = real(id); if (String(id).indexOf('TMP-') !== 0) return id; var o = queue().filter(function (x) { return x.tmp === id; })[0]; return (o && o.arg && o.arg.num) || ''; }
   // liste de demain (bons chargés le soir) reçue à l'avance, pour connaître ses numéros
   function demain() {
     var d = new Date(); d.setDate(d.getDate() + 1);
     var s = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    if (jget('hc_srv_' + s, null) === null) call('list', { date: s }, 20000).then(function (r) { if (jget('hc_srv_' + s, null) === null) jset('hc_srv_' + s, r); }, function () {});
+    if (jget('hc_srv_' + s, null) === null) call('list', { date: s }, 20000).then(function (r) { if (!syncing && jget('hc_srv_' + s, null) === null) jset('hc_srv_' + s, r); }, function () {});
   }
 
   // ---------- reproduction locale des calculs du serveur ----------
@@ -85,6 +101,7 @@
   var APPLY = {
     saveChargement: function (L, b, o) {
       var arg = null; L.forEach(function (x) { if (x.secteur === b.secteur && x.argent) arg = x.argent; });
+      if (L.some(function (x) { return x.secteur === b.secteur && (x.id === real(o.tmp) || (b.num && x.id === b.num)); })) return; // déjà arrivé dans le Sheet
       var nb = { id: real(o.tmp), secteur: b.secteur, vendeur: String(b.vendeur || '').trim(), chauffeur: '', camion: '', par: b.par || '',
         retour: false, retourPar: '', lignes: lignesDe(b), argent: arg, psIn: '', gsIn: '', pending: true };
       tot(nb); L.push(nb);
@@ -138,7 +155,7 @@
   }
 
   // ---------- envoi au Google Sheet ----------
-  var syncing = null;
+  var syncing = null, SEQ = 0; // SEQ : change à chaque envoi reçu (une liste demandée avant est trop vieille)
   function sync() {
     if (syncing) return syncing;
     var q = queue(); if (!q.length || !key()) { status(); return Promise.resolve(); }
@@ -148,26 +165,29 @@
     status('⏳');
     syncing = call('sync', { ops: batch, dates: Object.keys(dates), diff: 1 }, 60000).then(function (r) {
       // les onglets de résumé du classeur se mettent à jour après, sans faire attendre le numéro du bon
-      if (r.maj) call('maj', {}, 60000).catch(function () {});
+      if (r.maj) maj(); nums(r.nums);
       var map = idmap(); Object.keys(r.map || {}).forEach(function (k) { map[k] = r.map[k]; });
       var ks = Object.keys(map); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete map[k]; });
       jset('hc_map', map);
       var done = {}, errs = jget('hc_err', []), retry = false;
       (r.done || []).forEach(function (d) {
         // occupé / verrou / délai : on garde l'envoi pour réessayer, rien n'est perdu
-        if (!d.ok && /verrou|lock|occup|busy|timed? ?out|délai|trop de|too many|Service/i.test(String(d.error || ''))) { var qq = jget('hc_q', []), it = qq.filter(function (x) { return x.op === d.op; })[0]; if (it && (it.tries = (it.tries || 0) + 1) <= 6) { jset('hc_q', qq); retry = true; return; } }
+        var qq = jget('hc_q', []), it = qq.filter(function (x) { return x.op === d.op; })[0];
+        // retour ou argent d'un bon qui attend encore son envoi : il attend avec lui
+        var attend = it && !d.ok && /pas encore créé/.test(String(d.error || '')) && qq.some(function (x) { return x.tmp && x.tmp === (it.arg || {}).id; });
+        if (it && (passager(d) || attend)) { it.tries = (it.tries || 0) + 1; jset('hc_q', qq); retry = true; return; }
         done[d.op] = 1;
         if (d.ok) { var z = batch.filter(function (b) { return b.op === d.op; })[0] || {}; if (z.tmp && z.arg && z.arg.num && d.id && d.id !== z.arg.num) errs.push({ note: 1, sec: z.arg.secteur || '', date: z.date, error: 'Numéro changé : ' + z.arg.num + ' → ' + d.id + '. Réimprimer le bon · أعد الطباعة' }); }
         if (!d.ok) { var o = batch.filter(function (b) { return b.op === d.op; })[0] || {}; errs.push({ fn: o.fn, sec: (o.arg || {}).secteur || '', date: o.date, error: d.error }); }
       });
       jset('hc_err', errs.slice(-10));
       // Stock Frigo : sa sortie du jour se recalcule depuis les chargements dès qu'on ouvre son lien
-      if (batch.some(function (o) { return done[o.op] && /Chargement$|^saveRetour$/.test(o.fn); })) pingFrigo();
+      if (batch.some(function (o) { return done[o.op] && /Chargement$|^saveRetour$/.test(o.fn); })) pingFrigo(batch.filter(function (o) { return done[o.op]; }).map(function (o) { return o.date; }));
       var nq = queue().filter(function (o) { return !done[o.op]; });
       nq.forEach(function (o) { if (o.arg && o.arg.id && map[o.arg.id]) o.arg.id = map[o.arg.id]; });
       jset('hc_q', nq);
       Object.keys(r.lists || {}).forEach(function (d) { jset('hc_srv_' + d, r.lists[d]); });
-      syncing = null; status();
+      SEQ++; syncing = null; status();
       Object.keys(r.lists || {}).forEach(notify);
       if (retry) { setTimeout(sync, 20000); return; }
       if (nq.length) return sync();
@@ -179,7 +199,14 @@
     return syncing;
   }
   var SF = 'https://script.google.com/macros/s/AKfycbypQ9gGl4L-85SHT8zq1d3mhJNJ8Dj5ZlD9gxzBP032SfSkXIdBZkeKjaKcxLqzThNt/exec?p=maj';
-  function pingFrigo() { try { fetch(SF, { mode: 'no-cors', cache: 'no-store' }).catch(function () {}); } catch (e) {} }
+  // dates : jours des bons envoyés (un retour saisi plusieurs jours après met aussi à jour son jour)
+  function pingFrigo(dates) { var u = {}; (dates || []).forEach(function (d) { if (/^\d{4}-\d{2}-\d{2}$/.test(d)) u[d] = 1; }); try { fetch(SF + '&d=' + Object.keys(u).slice(0, 8).join(','), { mode: 'no-cors', cache: 'no-store' }).catch(function () {}); } catch (e) {} }
+  // Récap et résumés du classeur : si le serveur les a mis à jour il y a moins de 5 minutes, on redemande après (même après réouverture)
+  var MT = null;
+  function maj() {
+    clearTimeout(MT); jset('hc_maj', 1);
+    call('maj', {}, 60000).then(function (r) { if (r && r.attente > 0) MT = setTimeout(maj, r.attente * 1000 + 2000); else LS.removeItem('hc_maj'); }, function () { MT = setTimeout(maj, 120000); });
+  }
   function trySync(ms) {
     return new Promise(function (res) {
       var t = setTimeout(res, ms || 8000);
@@ -188,10 +215,11 @@
   }
   function bg() { setTimeout(function () { sync().catch(function () {}); }, 0); }
   function notify(date) { if (typeof window.onBonsUpdate === 'function') { try { window.onBonsUpdate(date, view(date)); } catch (e) {} } }
-  function refreshList(date) {
+  function refreshList(date, again) {
     if (queue().length) return sync().catch(function () {});
     demain();
-    return call('list', { date: date }, 20000).then(function (r) { jset('hc_srv_' + date, r); status(); notify(date); }, function (e) { status(); if (badKey(e)) askKey(e.message); });
+    var s = SEQ;
+    return call('list', { date: date }, 20000).then(function (r) { if (s !== SEQ || syncing) return again ? null : (syncing || Promise.resolve()).then(function () { return refreshList(date, 1); }, function () {}); jset('hc_srv_' + date, r); status(); notify(date); }, function (e) { status(); if (badKey(e)) askKey(e.message); });
   }
   function prune() {
     var lim = new Date(); lim.setDate(lim.getDate() - 14);
@@ -241,10 +269,10 @@
     getChargementInit: function (date) {
       if (!key()) { askKey(); return new Promise(function () {}); }
       prune();
-      var cached = jget('hc_init', null);
+      var cached = jget('hc_init', null), s0 = SEQ;
       var net = call('init', { date: date }, cached ? 20000 : 40000).then(function (r) {
         jset('hc_init', { produits: r.produits, secteurs: r.secteurs, secteursAr: r.secteursAr, vendeurs: r.vendeurs, types: r.types });
-        jset('hc_srv_' + date, r.bons);
+        if (s0 === SEQ && !syncing) jset('hc_srv_' + date, r.bons); nums(r.nums);
         status(); sync().catch(function () {}); demain();
         var o = clone(r); o.bons = view(date); return o;
       });
@@ -303,10 +331,11 @@
   window.google = { script: { run: new Runner() } };
 
   // ---------- envoi automatique ----------
-  window.HC = { sync: sync, status: status, real: real, num: numOf, wait: trySync, online: function () { return ONLINE && navigator.onLine !== false; }, isTmp: function (id) { return String(id).indexOf('TMP-') === 0; } };
+  window.HC = { list: view, fresh: function (date) { return refreshList(date).then(function () { return view(date); }); }, sync: sync, status: status, real: real, num: numOf, wait: trySync, online: function () { return ONLINE && navigator.onLine !== false; }, isTmp: function (id) { return String(id).indexOf('TMP-') === 0; } };
   window.addEventListener('online', function () { ONLINE = true; sync().catch(function () {}); status(); });
   window.addEventListener('offline', function () { ONLINE = false; status(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && window.DATE) refreshList(window.DATE); });
   setInterval(function () { if (queue().length && !syncing) sync().catch(function () {}); }, 20000);
+  if (LS.getItem('hc_maj') && key()) MT = setTimeout(maj, 8000);
   if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 })();
