@@ -161,7 +161,8 @@ function byFam(items,nomFn,rowFn){ var fs=famList(), ord=items.map(function(x,i)
 function fmt(n){ return (Math.round((Number(n)||0)*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2}); }
 function sold(b){ return (b.lignes||[]).reduce(function(a,x){ return a+(x.t>0?(Number(x.vendu)||0):0); },0); }
 function isTmp(id){ return HC.isTmp(id); }
-function idTxt(id){ return isTmp(id) ? 'N° en attente' : id; }
+function refOf(id){ return String(id).replace('TMP-',''); }
+function idTxt(id){ return isTmp(id) ? 'N° en attente · réf. '+refOf(id) : id; }
 function editBon(b){
   Q={}; S={sec:b.secteur,vend:b.vendeur||'',edit:b.id,retour:b.retour};
   var vu={}; // une ligne en double ne doit pas doubler la quantité
@@ -591,7 +592,7 @@ function copy(b){
     : '<div class="sg"><div>Responsable du chargement</div><div>Vendeur (matin)</div><div>'+(GR?'Retour reçu par':'Retour et argent reçus par')+'</div><div>Vendeur (soir)</div></div>';
   return '<div class="copy'+(M?' m':'')+'"><div class="top"><div class="co"><img src="logo-raouaa.png" alt="Raouâa"><span>HALIB OUED ZA SARL · Taourirt</span></div>'+
     '<div class="ttl"><b>Bon de chargement<br>وصل الشحن</b><span class="mo'+(M?'':' s')+'">'+(M?'Matin · الصباح':'Soir · المساء')+'</span></div>'+
-    '<div class="no"><small>N° du bon · رقم الوصل</small><b>'+esc(isTmp(b.id)?'____________':b.id)+'</b></div></div>'+
+    '<div class="no"><small>N° du bon · رقم الوصل</small><b>'+(isTmp(b.id)?'____________</b><small>Réf. '+esc(refOf(b.id))+'</small>':esc(b.id)+'</b>')+'</div></div>'+
     '<div class="info"><div><small>Date · التاريخ</small><b>'+frDate(DATE)+'</b></div><div><small>Secteur · القطاع</small><b>'+esc(secName(b.secteur))+'</b></div>'+
     '<div><small>Vendeur · البائع</small><b>'+esc(b.vendeur||(a&&a.vendeur)||'')+'</b></div><div><small>Chargé par · الشاحن</small><b>'+esc(b.par||'')+'</b></div></div>'+
     '<table class="t"><thead>'+thead+'</thead><tbody>'+rows+tfoot+'</tbody></table>'+
@@ -607,7 +608,7 @@ function printBon(b){
   var cur=function(){ var id=HC.real(b.id), f=null; (BONS||[]).forEach(function(x){ if(x.id===id) f=x; }); return f||b; };
   if(isTmp(HC.real(b.id)) && HC.online() && !b._w){
     var pb=$('pp'); if(pb){ pb.disabled=true; pb.textContent='⏳ Numéro du bon… · رقم الوصل'; }
-    HC.wait(15000).then(function(){ if(pb){ pb.disabled=false; pb.textContent='🖨 Imprimer le bon · طباعة'; } var c=cur(); c._w=1; printBon(c); });
+    HC.wait(5000).then(function(){ if(pb){ pb.disabled=false; pb.textContent='🖨 Imprimer le bon · طباعة'; } var c=cur(); c._w=1; printBon(c); });
     return;
   }
   b=cur(); delete b._w;

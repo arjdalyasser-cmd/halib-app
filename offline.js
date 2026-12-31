@@ -125,7 +125,9 @@
     batch.forEach(function (o) { dates[o.date] = 1; });
     var cur = window.DATE; if (cur) dates[cur] = 1;
     status('⏳');
-    syncing = call('sync', { ops: batch, dates: Object.keys(dates) }, 60000).then(function (r) {
+    syncing = call('sync', { ops: batch, dates: Object.keys(dates), diff: 1 }, 60000).then(function (r) {
+      // les onglets de résumé du classeur se mettent à jour après, sans faire attendre le numéro du bon
+      if (r.maj) call('maj', {}, 60000).catch(function () {});
       var map = idmap(); Object.keys(r.map || {}).forEach(function (k) { map[k] = r.map[k]; });
       var ks = Object.keys(map); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete map[k]; });
       jset('hc_map', map);
