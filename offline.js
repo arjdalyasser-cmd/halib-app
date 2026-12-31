@@ -38,6 +38,27 @@
   function idmap() { return jget('hc_map', {}); }
   function real(id) { var m = idmap(); return m[id] || id; }
 
+  // ---------- numéro du bon ----------
+  // Un seul téléphone fait les chargements : il donne lui-même le numéro (BC-aammjj-NN), tout de suite et même sans internet.
+  // Le serveur garde ce numéro s'il est libre ; sinon il en donne un autre et le téléphone prévient (voir sync).
+  function newNum(date) {
+    var L = jget('hc_srv_' + date, null);
+    if (L === null && ONLINE && navigator.onLine !== false) return ''; // liste du jour pas encore reçue : le serveur donnera le numéro
+    var pre = 'BC-' + date.slice(2).replace(/-/g, '') + '-', c = jget('hc_num', {}), n = Number(c[date]) || 0;
+    (L || []).forEach(function (b) { var s = String(b.id); if (s.indexOf(pre) === 0) n = Math.max(n, Number(s.slice(pre.length)) || 0); });
+    n++; c[date] = n;
+    var ks = Object.keys(c).sort(); while (ks.length > 20) delete c[ks.shift()];
+    jset('hc_num', c);
+    return pre + (n < 10 ? '0' : '') + n;
+  }
+  function numOf(id) { id = real(id); if (String(id).indexOf('TMP-') !== 0) return id; var o = queue().filter(function (x) { return x.tmp === id; })[0]; return (o && o.arg && o.arg.num) || ''; }
+  // liste de demain (bons chargés le soir) reçue à l'avance, pour connaître ses numéros
+  function demain() {
+    var d = new Date(); d.setDate(d.getDate() + 1);
+    var s = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (jget('hc_srv_' + s, null) === null) call('list', { date: s }, 20000).then(function (r) { if (jget('hc_srv_' + s, null) === null) jset('hc_srv_' + s, r); }, function () {});
+  }
+
   // ---------- reproduction locale des calculs du serveur ----------
   function catalog() { var c = {}; ((jget('hc_init', {}) || {}).produits || []).forEach(function (p) { c[p.nom] = p; }); return c; }
   function big(n) { return /beurre|زبدة/i.test(String(n)); }
@@ -136,6 +157,7 @@
         // occupé / verrou / délai : on garde l'envoi pour réessayer, rien n'est perdu
         if (!d.ok && /verrou|lock|occup|busy|timed? ?out|délai|trop de|too many|Service/i.test(String(d.error || ''))) { var qq = jget('hc_q', []), it = qq.filter(function (x) { return x.op === d.op; })[0]; if (it && (it.tries = (it.tries || 0) + 1) <= 6) { jset('hc_q', qq); retry = true; return; } }
         done[d.op] = 1;
+        if (d.ok) { var z = batch.filter(function (b) { return b.op === d.op; })[0] || {}; if (z.tmp && z.arg && z.arg.num && d.id && d.id !== z.arg.num) errs.push({ note: 1, sec: z.arg.secteur || '', date: z.date, error: 'Numéro changé : ' + z.arg.num + ' → ' + d.id + '. Réimprimer le bon · أعد الطباعة' }); }
         if (!d.ok) { var o = batch.filter(function (b) { return b.op === d.op; })[0] || {}; errs.push({ fn: o.fn, sec: (o.arg || {}).secteur || '', date: o.date, error: d.error }); }
       });
       jset('hc_err', errs.slice(-10));
@@ -168,6 +190,7 @@
   function notify(date) { if (typeof window.onBonsUpdate === 'function') { try { window.onBonsUpdate(date, view(date)); } catch (e) {} } }
   function refreshList(date) {
     if (queue().length) return sync().catch(function () {});
+    demain();
     return call('list', { date: date }, 20000).then(function (r) { jset('hc_srv_' + date, r); status(); notify(date); }, function (e) { status(); if (badKey(e)) askKey(e.message); });
   }
   function prune() {
@@ -190,7 +213,7 @@
       else {
         box.style.display = 'block';
         box.innerHTML = '';
-        var h = document.createElement('div'); h.style.fontWeight = '800'; h.textContent = '⚠ Refusé par le serveur · لم يُقبل'; box.appendChild(h);
+        var h = document.createElement('div'); h.style.fontWeight = '800'; h.textContent = errs.every(function (x) { return x.note; }) ? '⚠ À vérifier · للمراجعة' : '⚠ Refusé par le serveur · لم يُقبل'; box.appendChild(h);
         errs.forEach(function (x) { var d = document.createElement('div'); d.textContent = (x.date || '') + ' · ' + (x.sec || '') + ' · ' + x.error; box.appendChild(d); });
         var b = document.createElement('button'); b.textContent = 'OK'; b.onclick = function () { jset('hc_err', []); status(); }; box.appendChild(b);
       }
@@ -222,7 +245,7 @@
       var net = call('init', { date: date }, cached ? 20000 : 40000).then(function (r) {
         jset('hc_init', { produits: r.produits, secteurs: r.secteurs, secteursAr: r.secteursAr, vendeurs: r.vendeurs, types: r.types });
         jset('hc_srv_' + date, r.bons);
-        status(); sync().catch(function () {});
+        status(); sync().catch(function () {}); demain();
         var o = clone(r); o.bons = view(date); return o;
       });
       if (cached) {
@@ -238,7 +261,8 @@
     saveChargement: function (b) {
       check(b.secteur, 'Secteur manquant'); check(lignesDe(b).length, 'Aucune quantité');
       var tmp = 'TMP-' + Date.now().toString(36).toUpperCase().slice(-5);
-      push({ op: uid(), fn: 'saveChargement', arg: clone(b), date: b.date, tmp: tmp });
+      var arg = clone(b); arg.num = newNum(b.date);
+      push({ op: uid(), fn: 'saveChargement', arg: arg, date: b.date, tmp: tmp });
       bg(); return { id: real(tmp), bons: view(b.date) };
     },
     modifierChargement: function (b) {
@@ -279,7 +303,7 @@
   window.google = { script: { run: new Runner() } };
 
   // ---------- envoi automatique ----------
-  window.HC = { sync: sync, status: status, real: real, wait: trySync, online: function () { return ONLINE && navigator.onLine !== false; }, isTmp: function (id) { return String(id).indexOf('TMP-') === 0; } };
+  window.HC = { sync: sync, status: status, real: real, num: numOf, wait: trySync, online: function () { return ONLINE && navigator.onLine !== false; }, isTmp: function (id) { return String(id).indexOf('TMP-') === 0; } };
   window.addEventListener('online', function () { ONLINE = true; sync().catch(function () {}); status(); });
   window.addEventListener('offline', function () { ONLINE = false; status(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && window.DATE) refreshList(window.DATE); });
