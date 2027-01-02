@@ -1,9 +1,10 @@
 /* Halib Compta : garde l'application sur le téléphone pour qu'elle s'ouvre sans internet. */
-var V = 'hc-v68';
+var V = 'hc-v69';
 var FILES = ['./', 'index.html', 'chargement.html', 'logo-raouaa.png', 'offline.js', 'shell.js', 'shell.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'usine/', 'usine/manifest.webmanifest', 'usine/icon-192.png', 'usine/icon-512.png',
   'bureau/', 'bureau/manifest.webmanifest', 'bureau/icon-192.png', 'bureau/icon-512.png',
   'recap/', 'recap/manifest.webmanifest', 'recap/icon-192.png', 'recap/icon-512.png',
+  'manque/', 'manque/manifest.webmanifest', 'manque/icon-192.png', 'manque/icon-512.png',
   'recherche/', 'recherche/manifest.webmanifest', 'recherche/icon-192.png',
   'labo/', 'labo/manifest.webmanifest', 'labo/icon-192.png', 'labo/icon-512.png',
   'tresorerie/', 'tresorerie/manifest.webmanifest', 'tresorerie/icon-192.png', 'tresorerie/icon-512.png'];

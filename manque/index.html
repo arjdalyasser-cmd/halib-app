@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Halib Manque</title>
+<meta name="theme-color" content="#b91c1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a;padding-bottom:30px}
+  header{position:sticky;top:0;z-index:5;background:#b91c1c;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px}
+  header h1{margin:0 0 8px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+  header h1 small{font-size:12px;font-weight:600;opacity:.95}
+  header a{color:#fff;text-decoration:none;font-size:14px;background:rgba(255,255,255,.2);padding:5px 9px;border-radius:8px;margin-right:6px}
+  .seg{display:flex;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
+  .seg button{flex:1;border:0;background:none;color:#fff;font-size:16px;font-weight:700;padding:9px 4px;border-radius:8px}
+  .seg button.on{background:#fff;color:#b91c1c}
+  .tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 12px}
+  .tile{background:#fff;border-radius:12px;padding:10px 8px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .tile .v{font-size:26px;font-weight:800;color:#b91c1c}.tile.ok .v{color:#15803d}.tile .l{font-size:12px;color:#475569}
+  .card{background:#fff;margin:10px 12px;border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:5px solid #b91c1c}
+  .card.soir{border-left-color:#d97706}.card.ok{border-left-color:#15803d;padding:9px 14px;color:#15803d;font-weight:700}
+  .card.info{border-left-color:#94a3b8;font-size:14px;color:#334155}
+  .card h2{margin:0 0 4px;font-size:17px}.card h2 small{font-weight:600;color:#64748b;font-size:13px}
+  .s{margin-top:9px;font-size:14px;font-weight:700;color:#334155}
+  .s span{font-weight:500;color:#64748b}
+  ul{margin:4px 0 0;padding:0;list-style:none}li{padding:4px 0 4px 10px;border-top:1px solid #f1f5f9;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+  li small{color:#64748b;white-space:nowrap}
+  .muted{color:#64748b;font-size:13px;text-align:center;margin:8px 14px}
+  #key{position:fixed;inset:0;background:#f1f5f9;display:none;align-items:center;justify-content:center;z-index:20}
+  #key .card{width:88%;max-width:380px}
+  #key input{width:100%;font-size:20px;padding:12px;border:2px solid #cbd5e1;border-radius:10px;margin:8px 0}
+  #key button{width:100%;font-size:18px;padding:12px;border:0;border-radius:10px;background:#b91c1c;color:#fff;font-weight:700}
+  .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚠ Ce qui manque <span><a href="../recap/">📊 Récap</a><small id="st"></small></span></h1>
+  <div class="seg"><button data-n="7">7 jours</button><button data-n="31">31 jours</button></div>
+</header>
+<main id="app"></main>
+<div id="key"><div class="card"><h2>⚠ Ce qui manque</h2><label>Code d'accès Bureau · رمز الدخول</label><input id="kk" autocomplete="off" autocapitalize="off"><div id="kerr" style="color:#b91c1c"></div><button id="ksv">OK</button></div></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxvNyFAt-V9lImP3qAyIxPH-OBnoNr-AsniGS6N33ZDqCbfX4o7O3NFWm70kCCdovepFA/exec';
+  var LS = localStorage, $ = function (i) { return document.getElementById(i); };
+  var mk = location.hash.match(/k=([^&]+)/);
+  if (mk) { LS.setItem('hb_key', decodeURIComponent(mk[1])); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  function key() { return LS.getItem('hb_key') || ''; }
+  function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fmt(n) { return (Number(n) || 0).toLocaleString('fr-FR'); }
+  var N = Number(LS.getItem('hm_n')) || 7, REQ = 0;
+  var JR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  function jour(k) { var p = k.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2], 12); return JR[d.getDay()] + ' ' + k.slice(8) + '/' + k.slice(5, 7); }
+  var FR = { 'حليب ساشي': 'Lait sachet', 'حليب كرطون': 'Lait carton', 'لبن ساشي': 'Lben sachet', 'لبن كرطون': 'Lben carton', 'مريح 220 غ': 'Mrih 220 g', 'ممزوج / عاقد 110 غ': 'Yaourt 110 g', 'ياغورت 55 غ': 'Yaourt 55 g',
+    'رايبي كبير 165 غ': 'Raïbi grand', 'رايبي صغير 75 غ': 'Raïbi petit', 'عصير 450 غ': 'Jus 450 g', 'زبدة 1 كيلغرام': 'Beurre', 'ياغورت 110 غ': 'Albane yaourt 110 g', 'مسوس': 'Albane nature', 'فلان': 'Albane flan', 'شكلاط': 'Albane chocolat',
+    'دناب صغير 140 غ': 'Albane Piko', 'دناب كبير 170 غ': 'Albane Alba Go', 'عصير كرطون 260 غ': 'Albane Moniich carton', 'عصير قرعة 450 غ': 'Albane Moniich bouteille', 'عصير 380 غ': 'Albane Moove', 'جيطوس / موخيطو': 'Albane Jitos', 'كريك': 'Albane grec', 'بيرلي': 'Albane Perly' };
+
+  function call(fn, args) {
+    return new Promise(function (res, rej) {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var t = setTimeout(function () { if (ctl) ctl.abort(); rej(new Error('net')); }, 40000);
+      fetch(API, { method: 'POST', body: JSON.stringify({ key: key(), a: 'run', x: { fn: fn, args: args } }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { clearTimeout(t); if (j.ok) res(j.r); else { var e = new Error(j.error || 'Erreur'); e.server = true; rej(e); } })
+        .catch(function () { clearTimeout(t); rej(new Error('net')); });
+    });
+  }
+  function load() {
+    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.classList.toggle('on', Number(b.getAttribute('data-n')) === N); });
+    var ck = 'hm_' + N, c = null; try { c = JSON.parse(LS.getItem(ck) || 'null'); } catch (e) {}
+    if (c) render(c); else $('app').innerHTML = '<p class="muted"><span class="spin">⏳</span> Chargement…</p>';
+    $('st').innerHTML = '<span class="spin">⏳</span>';
+    var n = ++REQ;
+    call('getManque', [iso(new Date()), N]).then(function (r) {
+      if (n !== REQ) return;
+      try { LS.setItem(ck, JSON.stringify(r)); } catch (e) {}
+      render(r); $('st').textContent = '✓ ' + r.maj.slice(-5);
+    }, function (e) {
+      if (n !== REQ) return;
+      if (e.server && /accès|Réservé|رمز/i.test(e.message)) return askKey(e.message);
+      $('st').textContent = c ? '📴 copie du ' + c.maj : '📴';
+      if (!c) $('app').innerHTML = '<p class="muted">' + (e.server ? '⚠ ' + esc(e.message) : '📴 Pas de connexion. La liste s\'affichera dès que internet revient.') + '</p>';
+    });
+  }
+  function bloc(t, sub, list) { return list.length ? '<div class="s">' + t + (sub ? ' <span>' + sub + '</span>' : '') + '</div><ul>' + list.map(function (x) { return '<li><span>' + esc(x[0]) + '</span><small>' + esc(x[1] || '') + '</small></li>'; }).join('') + '</ul>' : ''; }
+  function render(r) {
+    var auj = iso(new Date()), R = 0, A = 0, P = 0, h = '';
+    r.jours.forEach(function (j) { if (j.date < auj) { R += j.retours.length; A += j.argent.length; if (j.prod.length || (!j.prodSaisie && j.bons)) P++; } });
+    var tile = function (v, l) { return '<div class="tile' + (v ? '' : ' ok') + '"><div class="v">' + (v || '✓') + '</div><div class="l">' + l + '</div></div>'; };
+    h += '<div class="tiles">' + tile(R, 'bons sans retour') + tile(A, 'fois sans argent') + tile(P, 'jours avec production incomplète') + '</div>';
+    h += '<p class="muted">En retard, sans compter aujourd\'hui</p>';
+    r.jours.forEach(function (j) {
+      var t = j.date === auj, c = '';
+      if (!j.bons && !j.prodSaisie && j.frigo.length === 4) return; // rien ce jour-là (usine fermée ou pas encore commencé)
+      c += bloc('👯 Bon en double ?', 'mêmes produits, mêmes quantités', j.doubles.map(function (x) { return [x.s, x.a + ' et ' + x.b]; }));
+      c += bloc('📦 Retour pas saisi', '', j.retours.map(function (x) { return [x.s, x.id]; }));
+      c += bloc('💰 Argent pas saisi', '', j.argent.map(function (x) { return [x.s, x.v]; }));
+      if (!j.prodSaisie && !j.prod.length) c += bloc('🏭 Production pas saisie', '', [[t ? 'À saisir ce soir' : 'Rien de saisi ce jour-là']]);
+      c += bloc(j.prodSaisie ? '🏭 Production incomplète' : '🏭 Production pas saisie', 'entré au frigo sans être saisi', j.prod.map(function (x) { return [FR[x.p] || x.p, '≈ ' + fmt(x.u) + ' u']; }));
+      c += bloc('🧊 Comptage frigo pas fait', '', j.frigo.map(function (x) { return [x]; }));
+      h += c ? '<div class="card' + (t ? ' soir' : '') + '"><h2>' + (t ? 'Aujourd\'hui, ' : '') + jour(j.date) + ' <small>· ' + j.bons + ' bons' + (t ? ' · à finir ce soir' : '') + '</small></h2>' + c + '</div>'
+             : '<div class="card ok">✓ ' + jour(j.date) + ' : tout est saisi</div>';
+    });
+    if (r.groupes.length) h += '<div class="card info"><b>💰 Secteurs qui paient plusieurs bons à la fois</b>' + bloc('', '', r.groupes.map(function (g) { return [g.s, g.n + ' jours sans argent' + (g.dernier ? ', dernier le ' + g.dernier.slice(8) + '/' + g.dernier.slice(5, 7) : '')]; })) + '</div>';
+    if (r.laitJamais) h += '<div class="card info">🥛 Aucun lait reçu saisi sur ces ' + N + ' jours.</div>';
+    h += '<p class="muted">Berkane, Madariss et Jami3a-Oujda ne sont pas comptés pour l\'argent. Madariss n\'a pas de retour.<br>Mis à jour le ' + esc(r.maj) + '</p>';
+    $('app').innerHTML = h;
+  }
+  function askKey(msg) {
+    LS.removeItem('hb_key'); $('key').style.display = 'flex'; $('kerr').textContent = msg || '';
+    $('ksv').onclick = function () { var v = $('kk').value.trim(); if (!v) return; LS.setItem('hb_key', v); $('key').style.display = 'none'; load(); };
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.onclick = function () { N = Number(b.getAttribute('data-n')); LS.setItem('hm_n', N); load(); }; });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && key()) load(); });
+  if (!key()) askKey(); else load();
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(function () {}); });
+})();
+</script>
+</body>
+</html>
